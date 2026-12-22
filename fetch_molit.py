@@ -1,0 +1,648 @@
+#!/usr/bin/env python3
+"""
+국토교통부 아파트 매매 실거래가 상세 자료(공공데이터포털) 수집 → real-estate-mvp용 JSON
+
+- API: 국토교통부_아파트 매매 실거래가 상세 자료
+  https://www.data.go.kr/data/15126468/openapi.do  (개발계정 자동승인, 일 10,000건 무료)
+  GET https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev
+      ?serviceKey=...&LAWD_CD=11710&DEAL_YMD=202612&pageNo=1&numOfRows=100
+
+사용 예:
+  export MOLIT_API_KEY="발급받은_서비스키"
+  python3 fetch_molit.py                       # 3개 지역 × 최근 60개월 → data.json
+  python3 fetch_molit.py --months 12           # 최근 12개월만
+  python3 fetch_molit.py --out ../data.json    # 출력 경로 지정
+  python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트 자체 점검
+
+index.html은 http(s) 환경에서 `data.json` → `sample-data.json` 순으로 자동으로 읽습니다.
+따라서 이 스크립트가 같은 폴더에 data.json을 쓰면 화면에 실데이터가 바로 반영됩니다.
+(로컬에서 index.html을 열 때는 `python3 -m http.server 8000`으로 서빙하세요.)
+
+의존성: 파이썬 표준 라이브러리만 사용 (urllib, xml.etree.ElementTree, json ...)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+API_URL = (
+    "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
+)
+KST = timezone(timedelta(hours=9))
+
+# 대상 지역: 법정동 코드 앞 5자리
+REGIONS = [
+    {"code": "11710", "name": "송파구", "short": "송파", "city": "서울"},
+    {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기"},
+    {"code": "41450", "name": "하남시", "short": "하남", "city": "경기"},
+]
+
+RECENT_WINDOW_DAYS = 45   # "오늘의 실거래" 목록 기준: 기준일로부터 최근 N일 계약분
+HISTORY_YEARS = 5
+USER_AGENT = "real-estate-mvp/1.0 (MOLIT RTMS collector)"
+
+
+class ApiError(RuntimeError):
+    """공공데이터포털 API 호출/파싱 오류."""
+
+
+# --------------------------------------------------------------------------- #
+# 수집
+# --------------------------------------------------------------------------- #
+def month_list(months: int, as_of: date) -> list[str]:
+    """as_of가 속한 월부터 거꾸로 `months`개월의 YYYYMM 목록 (오래된 순)."""
+    out = []
+    y, m = as_of.year, as_of.month
+    for _ in range(months):
+        out.append(f"{y:04d}{m:02d}")
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+    return sorted(out)
+
+
+def _build_url(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
+               page_no: int, num_rows: int) -> str:
+    # data.go.kr 서비스키는 이미 URL 인코딩된 형태(Encoding Key)로 복사되는 경우가 많음.
+    if "%" in service_key:
+        key_qs = service_key  # 이미 인코딩됨 → 그대로 사용
+    else:
+        key_qs = urllib.parse.quote(service_key, safe="")
+    qs = (
+        f"serviceKey={key_qs}&LAWD_CD={lawd_cd}&DEAL_YMD={deal_ymd}"
+        f"&pageNo={page_no}&numOfRows={num_rows}"
+    )
+    return f"{base_url}?{qs}"
+
+
+def http_get(url: str, timeout: int = 30, retries: int = 3) -> bytes:
+    last_err: Exception | None = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:  # 4xx는 재시도해도 소용없음
+            body = ""
+            try:
+                body = e.read().decode("utf-8", "replace")[:300]
+            except Exception:
+                pass
+            last_err = ApiError(f"HTTP {e.code} {e.reason} {body}")
+            if 400 <= e.code < 500 and e.code not in (408, 429):
+                break
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last_err = e
+        if attempt < retries - 1:
+            time.sleep(1.5 * (attempt + 1))
+    raise ApiError(f"요청 실패: {last_err}")
+
+
+def parse_response(xml_bytes: bytes):
+    """응답 XML → (result_code, result_msg, items(list[dict]), total_count)."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError as e:
+        snippet = xml_bytes[:200].decode("utf-8", "replace")
+        raise ApiError(f"XML 파싱 실패 ({e}): {snippet!r}") from e
+
+    code = (root.findtext("header/resultCode") or "").strip()
+    msg = (root.findtext("header/resultMsg") or "").strip()
+    body = root.find("body")
+    items_el = body.find("items") if body is not None else None
+    total_txt = (body.findtext("totalCount") or "0").strip() if body is not None else "0"
+    try:
+        total = int(total_txt)
+    except ValueError:
+        total = 0
+
+    items: list[dict] = []
+    if items_el is not None:
+        for it in items_el.findall("item"):
+            raw = {}
+            for child in it:
+                raw[child.tag] = (child.text or "").strip()
+            items.append(raw)
+    return code, msg, items, total
+
+
+def _to_int(value: str, default: int = 0) -> int:
+    try:
+        return int(str(value).replace(",", "").strip())
+    except (ValueError, AttributeError):
+        return default
+
+
+def _to_float(value: str, default: float = 0.0) -> float:
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (ValueError, AttributeError):
+        return default
+
+
+def normalize_item(raw: dict) -> dict | None:
+    """API item(dict) → 내부 거래 dict. 해제(cdealType=='O') 거래는 None."""
+    if (raw.get("cdealType") or "").strip().upper() == "O":
+        return None
+    y = _to_int(raw.get("dealYear"))
+    m = _to_int(raw.get("dealMonth"))
+    d = _to_int(raw.get("dealDay"))
+    price = _to_int(raw.get("dealAmount"), default=0)
+    area = _to_float(raw.get("excluUseAr"), default=0.0)
+    if not (y and m and d) or price <= 0 or area <= 0:
+        return None
+    return {
+        "date": f"{y:04d}-{m:02d}-{d:02d}",
+        "price": price,                    # 만원
+        "area": round(area, 2),            # 전용면적 ㎡
+        "floor": _to_int(raw.get("floor")),
+        "dong": (raw.get("aptDong") or "").strip(),
+        "dealingGbn": (raw.get("dealingGbn") or "").strip(),
+    }
+
+
+def fetch_month(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
+                num_rows: int = 100, max_pages: int = 30):
+    """한 지역·한 계약월의 모든 페이지를 수집 → (원본 item(dict) 리스트, 요청 페이지 수)."""
+    all_items: list[dict] = []
+    page = 1
+    total = None
+    while True:
+        url = _build_url(base_url, service_key, lawd_cd, deal_ymd, page, num_rows)
+        xml_bytes = http_get(url)
+        code, msg, items, total_cnt = parse_response(xml_bytes)
+        if code not in ("00", "000"):
+            raise ApiError(f"{lawd_cd}/{deal_ymd} API 오류 resultCode={code} {msg}")
+        total = total_cnt if total is None else total
+        all_items.extend(items)
+        if not items or len(all_items) >= total or page >= max_pages:
+            break
+        page += 1
+    return all_items, page
+
+
+# --------------------------------------------------------------------------- #
+# 집계·코멘트
+# --------------------------------------------------------------------------- #
+def won(manwon: float) -> str:
+    """279000 → '27억 9,000만 원'"""
+    v = int(round(manwon))
+    eok, rest = divmod(v, 10000)
+    if eok and rest:
+        return f"{eok}억 {rest:,}만 원"
+    if eok:
+        return f"{eok}억 원"
+    return f"{rest:,}만 원"
+
+
+def area_bucket(area: float) -> int:
+    """JS(Math.floor)와 동일한 면적 버킷: 84.97 → 84, 59.97 → 59"""
+    return int(math.floor(area))
+
+
+def _shift_date(as_of: date, days: int) -> str:
+    return (as_of - timedelta(days=days)).isoformat()
+
+
+def build_commentary(apt: dict, as_of: date, window_days: int = RECENT_WINDOW_DAYS) -> dict | None:
+    """단지 하나의 대표 면적에 대해 규칙 기반 한국어 시장 코멘트 생성.
+
+    반환: {"area": 84, "paragraphs": [...], "generatedAt": "..."} 또는 None
+    (index.html의 자동 시장 코멘트 블록과 같은 규칙을 사용합니다.)
+    """
+    deals = [d for d in apt.get("deals", []) if not d.get("canceled")]
+    if not deals:
+        return None
+    start5 = _shift_date(as_of, 365 * HISTORY_YEARS + 1)
+    deals = [d for d in deals if d["date"] >= start5]
+    if not deals:
+        return None
+
+    by_bucket: dict[int, list[dict]] = {}
+    for d in deals:
+        by_bucket.setdefault(area_bucket(d["area"]), []).append(d)
+    for lst in by_bucket.values():
+        lst.sort(key=lambda x: (x["date"], x["price"]))
+
+    # 대표 면적 = 거래가 가장 많은 면적 (동률이면 최근 거래가 있는 면적)
+    bucket = sorted(by_bucket.items(), key=lambda kv: (-len(kv[1]), -int(kv[1][-1]["date"].replace("-", ""))))[0][0]
+    lst = by_bucket[bucket]
+
+    prices = [d["price"] for d in lst]
+    high, low = max(prices), min(prices)
+    hi_deal = max(lst, key=lambda x: (x["price"], x["date"]))
+    latest = lst[-1]
+    avg5 = sum(prices) / len(prices)
+
+    cut3 = _shift_date(as_of, 91)
+    cut6 = _shift_date(as_of, 182)
+    recent3 = [d for d in lst if d["date"] >= cut3]
+    prev3 = [d for d in lst if cut6 <= d["date"] < cut3]
+    avg3 = sum(d["price"] for d in recent3) / len(recent3) if recent3 else None
+
+    # 기준일 시점의 5년 최고가 (기준일 이후 데이터는 없음)
+    pos_high = latest["price"] / high * 100
+    vs_low = (latest["price"] / low - 1) * 100
+
+    paragraphs: list[str] = []
+
+    # 1) 가격 위치
+    p1 = (
+        f"{apt['name']} {bucket}㎡의 최근 거래는 {latest['date']} {latest['floor']}층 "
+        f"{won(latest['price'])}으로, 5년 최고가 {won(high)}({hi_deal['date']})의 {pos_high:.1f}% 수준이고 "
+        f"5년 최저가 {won(low)}보다 {vs_low:.1f}% 높은 위치입니다."
+    )
+    if avg3 is not None:
+        diff_avg = (avg3 / avg5 - 1) * 100
+        if diff_avg > 0.5:
+            p1 += f" 최근 3개월 평균 거래가는 {won(avg3)}으로 5년 전체 평균({won(avg5)})보다 {abs(diff_avg):.1f}% 높은 수준입니다."
+        elif diff_avg < -0.5:
+            p1 += f" 최근 3개월 평균 거래가는 {won(avg3)}으로 5년 전체 평균({won(avg5)})보다 {abs(diff_avg):.1f}% 낮은 수준입니다."
+        else:
+            p1 += f" 최근 3개월 평균 거래가는 {won(avg3)}으로 5년 전체 평균({won(avg5)})과 비슷한 수준입니다."
+    else:
+        p1 += f" 다만 최근 3개월 내 거래는 없었고, 5년 전체 평균 거래가는 {won(avg5)}입니다."
+    paragraphs.append(p1)
+
+    # 2) 거래량 흐름
+    monthly_avg = len(lst) / (HISTORY_YEARS * 12)
+    r3n, p3n = len(recent3), len(prev3)
+    if p3n == 0 and r3n == 0:
+        p2 = "최근 3개월과 직전 3개월 모두 거래가 없어 최근 거래 흐름은 뚜렷하지 않습니다."
+    elif p3n == 0:
+        p2 = f"최근 3개월 거래는 {r3n}건으로 직전 3개월(0건) 이후 거래가 다시 나타났고, 5년 월평균({monthly_avg:.1f}건)과 비교하면 {r3n / 3:.1f}건/월 수준입니다."
+    else:
+        diff = r3n - p3n
+        if diff > 0:
+            trend = f"{abs(diff)}건 증가"
+        elif diff < 0:
+            trend = f"{abs(diff)}건 감소"
+        else:
+            trend = "동일"
+        p2 = (
+            f"최근 3개월 거래량은 {r3n}건으로 직전 3개월({p3n}건) 대비 {trend}했고, "
+            f"5년 월평균 거래량({monthly_avg:.1f}건)의 약 {r3n / 3 / monthly_avg:.1f}배 수준입니다."
+            if monthly_avg > 0 else
+            f"최근 3개월 거래량은 {r3n}건으로 직전 3개월({p3n}건) 대비 {trend}했습니다."
+        )
+    paragraphs.append(p2)
+
+    # 3) 면적별 동향
+    bucket_summaries = []
+    for b, bl in sorted(by_bucket.items(), key=lambda kv: -len(kv[1])):
+        bp = [d["price"] for d in bl]
+        bhi = max(bp)
+        blast = bl[-1]
+        bucket_summaries.append({
+            "bucket": b, "count": len(bl), "high": bhi,
+            "latest_price": blast["price"], "latest_date": blast["date"],
+            "pct_of_high": blast["price"] / bhi * 100,
+            "unit": sum(bp) / len(bp) / b,  # 만원/㎡
+        })
+    if len(bucket_summaries) >= 2:
+        parts = []
+        for s in bucket_summaries[:3]:
+            parts.append(
+                f"{s['bucket']}㎡ {s['count']}건(최근 {won(s['latest_price'])}, 5년 최고가 대비 {s['pct_of_high']:.1f}%)"
+            )
+        strong = max(bucket_summaries[:3], key=lambda s: s["pct_of_high"])
+        weak = min(bucket_summaries[:3], key=lambda s: s["pct_of_high"])
+        if strong["bucket"] == weak["bucket"]:
+            area_tail = "면적별로 최근 거래가 모두 5년 최고가 부근에서 이뤄져 큰 차이가 없습니다."
+        else:
+            area_tail = (
+                f"최근 거래 기준으로 5년 최고가에 가장 가까운 면적은 {strong['bucket']}㎡, "
+                f"고점 대비 낙폭이 가장 큰 면적은 {weak['bucket']}㎡"
+                + (f"({weak['pct_of_high'] - 100:.1f}%)" if weak["pct_of_high"] < 100 else "")
+                + "입니다."
+            )
+        p3 = (
+            f"면적별로는 {', '.join(parts)} 순으로 거래가 이뤄졌습니다. "
+            + area_tail
+            + f" 최근 거래의 ㎡당 평균 단가는 {bucket}㎡ 약 {sum(prices) / len(prices) / bucket:,.0f}만 원입니다."
+        )
+    else:
+        p3 = (
+            f"이 단지에서 최근 5년간 거래가 확인된 면적은 {bucket}㎡뿐이며, "
+            f"㎡당 평균 단가는 약 {sum(prices) / len(prices) / bucket:,.0f}만 원입니다."
+        )
+    paragraphs.append(p3)
+
+    # 4) 종합
+    vs_high_pct = (latest["price"] / high - 1) * 100
+    if vs_high_pct >= -0.5:
+        pos_word = "5년 최고가에 도달하거나 근접한 고점권"
+    elif vs_high_pct <= -10:
+        pos_word = "5년 최고가 대비 10% 이상 낮은 조정 국면"
+    elif vs_high_pct <= -3:
+        pos_word = "5년 최고가 대비 소폭 낮은 상단부"
+    else:
+        pos_word = "5년 최고가 바로 아래 수준"
+    vol_word = ("늘어난" if r3n > p3n else ("줄어든" if r3n < p3n else "비슷한"))
+    cut_win = _shift_date(as_of, window_days)
+    recent_win = [d for d in lst if d["date"] >= cut_win]
+    new_high_cnt = 0
+    run_high = None
+    for d in lst:
+        if run_high is not None and d["price"] > run_high and d["date"] >= cut_win:
+            new_high_cnt += 1
+        run_high = d["price"] if run_high is None else max(run_high, d["price"])
+    p4 = (
+        f"종합하면 최근 거래는 {pos_word}에 위치하고, 최근 3개월 거래량은 직전 3개월보다 {vol_word} 흐름입니다. "
+        f"최근 {window_days}일(기준일 {as_of.isoformat()} 이전) 신고가 거래는 {new_high_cnt}건입니다. "
+        f"이 코멘트는 실거래 데이터를 규칙 기반으로 자동 요약한 참고용 정보입니다."
+    )
+    paragraphs.append(p4)
+
+    return {"area": bucket, "paragraphs": paragraphs}
+
+
+# --------------------------------------------------------------------------- #
+# 실행
+# --------------------------------------------------------------------------- #
+def collect(regions: list[dict], months: list[str], base_url: str, service_key: str,
+            num_rows: int, max_pages: int, delay: float, verbose: bool = False) -> dict:
+    apartments: dict[str, dict] = {}
+    warnings: list[str] = []
+    requests_made = 0
+    canceled_skipped = 0
+    invalid_skipped = 0
+    seen_deals: set[tuple] = set()
+
+    for region in regions:
+        code = region["code"]
+        region_deals = 0
+        for ymd in months:
+            try:
+                raw_items, pages = fetch_month(base_url, service_key, code, ymd, num_rows, max_pages)
+                requests_made += pages
+            except ApiError as e:
+                warnings.append(f"{code}/{ymd}: {e}")
+                print(f"  ! {code}/{ymd} 실패: {e}", file=sys.stderr)
+                continue
+            if verbose:
+                print(f"  · {code}/{ymd}: {len(raw_items)}건")
+            for raw in raw_items:
+                name = (raw.get("aptNm") or "").strip()
+                if not name:
+                    invalid_skipped += 1
+                    continue
+                if (raw.get("cdealType") or "").strip().upper() == "O":
+                    canceled_skipped += 1
+                    continue
+                deal = normalize_item(raw)
+                if deal is None:
+                    invalid_skipped += 1
+                    continue
+                apt_seq = (raw.get("aptSeq") or "").strip()
+                apt_id = apt_seq if apt_seq else f"{code}-{name.replace(' ', '')}"
+                dedupe_key = (apt_id, deal["date"], deal["price"], deal["area"],
+                              deal["floor"], deal["dong"], deal["dealingGbn"])
+                if dedupe_key in seen_deals:
+                    continue
+                seen_deals.add(dedupe_key)
+
+                apt = apartments.get(apt_id)
+                if apt is None:
+                    apt = {
+                        "id": apt_id,
+                        "aptSeq": apt_seq,
+                        "name": name,
+                        "region": code,
+                        "dong": (raw.get("umdNm") or "").strip(),
+                        "buildYear": _to_int(raw.get("buildYear")) or None,
+                        "households": 0,
+                        "deals": [],
+                    }
+                    apartments[apt_id] = apt
+                elif not apt.get("dong") and raw.get("umdNm"):
+                    apt["dong"] = raw["umdNm"].strip()
+                apt["deals"].append(deal)
+                region_deals += 1
+        print(f"[{code} {region['name']}] {len(months)}개월 · {region_deals}건 수집")
+
+    return {
+        "apartments": apartments,
+        "warnings": warnings,
+        "requests": requests_made,
+        "canceled_skipped": canceled_skipped,
+        "invalid_skipped": invalid_skipped,
+    }
+
+
+def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
+                  months: list[str], warnings: list[str], requests: int,
+                  canceled_skipped: int, base_url: str) -> dict:
+    cutoff = _shift_date(as_of, 365 * HISTORY_YEARS + 1)
+    reg_order = {r["code"]: i for i, r in enumerate(REGIONS)}
+    out_apts = []
+    for apt in apartments.values():
+        deals = sorted((d for d in apt["deals"] if d["date"] >= cutoff),
+                       key=lambda d: (d["date"], d["price"]))
+        if not deals:
+            continue
+        apt2 = dict(apt)
+        apt2["deals"] = deals
+        apt2["commentary"] = build_commentary(apt2, as_of)
+        out_apts.append(apt2)
+    out_apts.sort(key=lambda a: (reg_order.get(a["region"], 99), -len(a["deals"]), a["name"]))
+
+    now_kst = datetime.now(KST).replace(microsecond=0).isoformat()
+    meta = {
+        "schemaVersion": 1,
+        "source": "molit",
+        "sourceLabel": "공공데이터포털 국토교통부 아파트 매매 실거래가",
+        "notice": "공공데이터포털 국토교통부 아파트 매매 실거래가 공개자료 (매일 수집 시 자동 반영)",
+        "asOfDate": as_of.isoformat(),
+        "generatedAt": now_kst,
+        "recentWindowDays": RECENT_WINDOW_DAYS,
+        "historyYears": HISTORY_YEARS,
+        "priceUnit": "만원",
+        "regions": regions,
+        "monthsCovered": [months[0], months[-1]] if months else [],
+        "api": {"endpoint": base_url, "requests": requests,
+                "canceledSkipped": canceled_skipped},
+        "warnings": warnings[:50],
+        "disclaimer": (
+            "이 자료는 국토교통부 실거래가 공개자료(공공데이터포털)를 바탕으로 자동 정리한 것입니다. "
+            "계약일 기준이며 신고 지연·정정·해제에 따라 실제와 다를 수 있습니다. "
+            "중요한 판단 전에는 국토교통부 실거래가 공개시스템(rt.molit.go.kr)에서 확인하세요."
+        ),
+    }
+    return {"meta": meta, "apartments": out_apts}
+
+
+def run_self_test() -> int:
+    """API 키 없이 XML 파서·정규화·집계·코멘트 생성을 검증."""
+    sample_xml = """<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
+  <body>
+    <items>
+      <item>
+        <aptNm>헬리오시티</aptNm>
+        <aptSeq>11710-1234</aptSeq>
+        <buildYear>2018</buildYear>
+        <dealAmount>279,000</dealAmount>
+        <dealDay>15</dealDay><dealMonth>12</dealMonth><dealYear>2026</dealYear>
+        <dealingGbn>중개거래</dealingGbn>
+        <excluUseAr>84.97</excluUseAr>
+        <floor>21</floor><aptDong>812</aptDong>
+        <cdealType></cdealType><cdealDay></cdealDay>
+        <umdNm>가락동</umdNm><sggCd>11710</sggCd>
+      </item>
+      <item>
+        <aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><buildYear>2018</buildYear>
+        <dealAmount>275,000</dealAmount>
+        <dealDay>2</dealDay><dealMonth>11</dealMonth><dealYear>2026</dealYear>
+        <dealingGbn>중개거래</dealingGbn><excluUseAr>84.97</excluUseAr>
+        <floor>9</floor><aptDong></aptDong><cdealType></cdealType><cdealDay></cdealDay>
+        <umdNm>가락동</umdNm><sggCd>11710</sggCd>
+      </item>
+      <item>
+        <aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><buildYear>2018</buildYear>
+        <dealAmount>250,000</dealAmount>
+        <dealDay>3</dealDay><dealMonth>10</dealMonth><dealYear>2026</dealYear>
+        <dealingGbn>중개거래</dealingGbn><excluUseAr>84.97</excluUseAr>
+        <floor>5</floor><aptDong>812</aptDong><cdealType>O</cdealType><cdealDay>2026-10-20</cdealDay>
+        <umdNm>가락동</umdNm><sggCd>11710</sggCd>
+      </item>
+      <item>
+        <aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><buildYear>2018</buildYear>
+        <dealAmount>190,000</dealAmount>
+        <dealDay>20</dealDay><dealMonth>5</dealMonth><dealYear>2022</dealYear>
+        <dealingGbn>중개거래</dealingGbn><excluUseAr>59.97</excluUseAr>
+        <floor>12</floor><aptDong>801</aptDong><cdealType></cdealType><cdealDay></cdealDay>
+        <umdNm>가락동</umdNm><sggCd>11710</sggCd>
+      </item>
+    </items>
+    <numOfRows>100</numOfRows><pageNo>1</pageNo><totalCount>4</totalCount>
+  </body>
+</response>""".encode("utf-8")
+    code, msg, items, total = parse_response(sample_xml)
+    assert code == "000" and msg == "OK" and total == 4 and len(items) == 4, (code, msg, total, len(items))
+
+    apts: dict[str, dict] = {}
+    canceled = 0
+    for raw in items:
+        if (raw.get("cdealType") or "").strip().upper() == "O":
+            canceled += 1
+            continue
+        deal = normalize_item(raw)
+        assert deal is not None
+        apt_id = raw.get("aptSeq") or raw["aptNm"]
+        apt = apts.setdefault(apt_id, {
+            "id": apt_id, "aptSeq": raw.get("aptSeq", ""), "name": raw["aptNm"],
+            "region": "11710", "dong": raw.get("umdNm", ""), "buildYear": 2018,
+            "households": 0, "deals": [],
+        })
+        apt["deals"].append(deal)
+    assert canceled == 1 and len(apts) == 1
+    apt = next(iter(apts.values()))
+    assert len(apt["deals"]) == 3
+
+    ds = build_dataset(apts, date(2026, 12, 22), REGIONS, ["202612"], [], 1, canceled, "self-test")
+    assert ds["meta"]["source"] == "molit"
+    a = ds["apartments"][0]
+    assert a["commentary"] and a["commentary"]["area"] == 84
+    assert len(a["commentary"]["paragraphs"]) == 4
+    assert "27억 9,000만 원" in a["commentary"]["paragraphs"][0]
+    # 금액 포맷터 확인
+    assert won(279000) == "27억 9,000만 원" and won(9500) == "9,500만 원" and won(30000) == "3억 원"
+    assert area_bucket(84.97) == 84 and area_bucket(59.97) == 59
+    # 월 목록 확인
+    ml = month_list(60, date(2026, 12, 22))
+    assert ml[0] == "202201" and ml[-1] == "202612" and len(ml) == 60, (ml[0], ml[-1], len(ml))
+    print("self-test OK")
+    print("  - 파서: 4 item (해제 1건 제외 3건)")
+    print("  - 코멘트[0]:", a["commentary"]["paragraphs"][0])
+    print("  - 코멘트[1]:", a["commentary"]["paragraphs"][1])
+    print("  - 코멘트[2]:", a["commentary"]["paragraphs"][2])
+    print("  - 코멘트[3]:", a["commentary"]["paragraphs"][3])
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="국토교통부 아파트 매매 실거래가 상세 자료 수집 → real-estate-mvp data.json 생성"
+    )
+    parser.add_argument("--months", type=int, default=60, help="수집할 최근 개월 수 (기본 60 = 5년)")
+    parser.add_argument("--as-of", default=None, help="기준일 YYYY-MM-DD (기본: 오늘 KST)")
+    parser.add_argument("--regions", default=",".join(r["code"] for r in REGIONS),
+                        help="법정동 코드 앞 5자리 쉼표 구분 (기본: 11710,41117,41450)")
+    parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "data.json"),
+                        help="출력 JSON 경로 (기본: 스크립트와 같은 폴더의 data.json)")
+    parser.add_argument("--delay", type=float, default=0.12, help="요청 간 대기(초)")
+    parser.add_argument("--num-rows", type=int, default=100, help="페이지당 건수")
+    parser.add_argument("--max-pages", type=int, default=30, help="월별 최대 페이지")
+    parser.add_argument("--base-url", default=API_URL, help="API 엔드포인트 (테스트용)")
+    parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--self-test", action="store_true", help="API 키 없이 파서·코멘트 자체 점검")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
+
+    service_key = (os.environ.get("MOLIT_API_KEY") or "").strip()
+    if not service_key:
+        print(
+            "오류: 환경변수 MOLIT_API_KEY 가 없습니다.\n"
+            "  1) https://www.data.go.kr/data/15126468/openapi.do 에서 '활용신청' (개발계정 자동승인)\n"
+            "  2) 마이페이지 > 인증키(Encoding) 복사\n"
+            "  3) export MOLIT_API_KEY='복사한키'  후 다시 실행하세요.\n"
+            "  (키 없이 파서만 확인하려면: python3 fetch_molit.py --self-test)",
+            file=sys.stderr,
+        )
+        return 2
+
+    as_of = date.fromisoformat(args.as_of) if args.as_of else datetime.now(KST).date()
+    wanted = [c.strip() for c in args.regions.split(",") if c.strip()]
+    regions = [r for r in REGIONS if r["code"] in wanted]
+    missing = [c for c in wanted if c not in {r["code"] for r in REGIONS}]
+    if missing:
+        print(f"알 수 없는 지역 코드(무시): {', '.join(missing)}", file=sys.stderr)
+    if not regions:
+        print("수집할 지역이 없습니다.", file=sys.stderr)
+        return 2
+
+    months = month_list(args.months, as_of)
+    print(f"MOLIT 실거래가 수집 시작 · 기준일 {as_of.isoformat()} · {args.months}개월({months[0]}~{months[-1]}) · "
+          f"{len(regions)}개 지역")
+    if args.months < HISTORY_YEARS * 12:
+        print(f"  참고: 5년 최고/최저가 계산에는 {HISTORY_YEARS * 12}개월이 필요합니다 (현재 {args.months}개월).",
+              file=sys.stderr)
+
+    collected = collect(regions, months, args.base_url, service_key,
+                        args.num_rows, args.max_pages, args.delay, args.verbose)
+    dataset = build_dataset(collected["apartments"], as_of, regions, months,
+                            collected["warnings"], collected["requests"],
+                            collected["canceled_skipped"], args.base_url)
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(dataset, f, ensure_ascii=False, separators=(",", ":"))
+
+    n_deals = sum(len(a["deals"]) for a in dataset["apartments"])
+    n_comment = sum(1 for a in dataset["apartments"] if a.get("commentary"))
+    print(f"완료: 단지 {len(dataset['apartments'])}개 · 거래 {n_deals:,}건 · 코멘트 {n_comment}개 · "
+          f"해제 제외 {collected['canceled_skipped']}건 · 경고 {len(collected['warnings'])}건")
+    print(f"저장: {out_path}")
+    print("이제 같은 폴더에서 `python3 -m http.server 8000` 후 index.html을 열면 실데이터가 반영됩니다.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
