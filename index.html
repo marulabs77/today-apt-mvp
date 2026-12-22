@@ -111,6 +111,45 @@ button{font-family:inherit}
 .nh-only-btn[aria-pressed="true"] .nh-count{background:#fff;border-color:#fff;color:#b91c1c}
 .nh-only-btn[aria-pressed="true"] .nh-state{display:inline-flex}
 
+/* ---------- ★ 관심 아파트만 보기 전용 토글 버튼 ---------- */
+.fav-only-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 15px;border-radius:12px;border:1.5px solid #fcd34d;background:linear-gradient(180deg,#fffbeb,#fef3c7);color:#92400e;font-size:13.5px;font-weight:800;letter-spacing:-.01em;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s,transform .15s;white-space:nowrap;flex:1 1 auto;min-width:0;box-shadow:0 2px 8px rgba(217,119,6,.12)}
+.fav-only-btn:hover{border-color:#f59e0b;background:#fef3c7}
+.fav-only-btn:active{transform:scale(.985)}
+.fav-only-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.fav-only-btn .fav-star{flex:none;font-size:15px;line-height:1;color:#d97706}
+.fav-only-btn .fav-count{flex:none;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid #fcd34d;border-radius:999px;padding:1px 8px;color:#92400e;line-height:1.5}
+.fav-only-btn .fav-state{display:none;flex:none;font-size:11px;font-weight:800;background:rgba(255,255,255,.22);border-radius:999px;padding:1px 7px;line-height:1.5}
+.fav-only-btn[aria-pressed="true"]{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#b45309;color:#fff;box-shadow:0 4px 14px rgba(217,119,6,.32)}
+.fav-only-btn[aria-pressed="true"]:hover{background:#b45309;border-color:#92400e}
+.fav-only-btn[aria-pressed="true"] .fav-star{color:#fff}
+.fav-only-btn[aria-pressed="true"] .fav-count{background:#fff;border-color:#fff;color:#b45309}
+.fav-only-btn[aria-pressed="true"] .fav-state{display:inline-flex}
+
+/* ---------- 보기 방식 전환(거래별 ↔ 단지별) & ★ 즐겨찾기 버튼 ---------- */
+.view-bar{display:flex;align-items:center;justify-content:flex-start;margin-top:14px}
+.view-toggle{display:inline-flex;background:#e8edf5;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;max-width:100%}
+.vt-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--ink2);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,box-shadow .15s}
+.vt-btn:hover{color:var(--blue)}
+.vt-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.vt-btn.active{background:var(--card);color:var(--blue);font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+.fav-btn{flex:none;width:38px;height:38px;min-width:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:#cbd5e1;font-size:19px;line-height:1;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .15s;padding:0}
+.fav-btn:hover{border-color:#fcd34d;color:#f59e0b;background:#fffbeb}
+.fav-btn:active{transform:scale(.92)}
+.fav-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.fav-btn[aria-pressed="true"],.fav-btn.is-fav{color:#f59e0b;border-color:#fcd34d;background:#fffbeb}
+.deal-top .fav-btn{margin-left:auto}
+.cx-card{cursor:pointer}
+.cx-card:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.cx-card .deal-name{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.cx-card .deal-name .cx-count{font-size:12.5px;font-weight:800;color:var(--blue);background:var(--blue-soft);border:1px solid var(--blue-line);border-radius:999px;padding:0 8px;line-height:1.6;white-space:nowrap}
+.apt-title-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.apt-fav-btn{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 13px;border-radius:999px;border:1.5px solid #fcd34d;background:#fffbeb;color:#92400e;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+.apt-fav-btn:hover{border-color:#f59e0b}
+.apt-fav-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.apt-fav-btn[aria-pressed="true"]{background:linear-gradient(180deg,#f59e0b,#b45309);border-color:#b45309;color:#fff}
+.empty-actions{margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.empty .empty-ico{display:block;font-size:26px;line-height:1;color:#f59e0b;margin-bottom:6px}
+
 /* ---------- metric cards ---------- */
 .metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .metric{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
@@ -292,6 +331,12 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .dd-label{max-width:calc(100vw - 76px)}
   .dd-panel{width:100%;max-width:360px}
   .nh-only-btn{flex:1 1 100%;order:3;height:44px;padding:0 12px;font-size:13px}
+  .fav-only-btn{flex:1 1 100%;order:4;height:44px;padding:0 12px;font-size:13px}
+  .fav-btn{width:44px;height:44px;min-width:44px}
+  .view-bar{margin-top:12px}
+  .view-toggle{width:100%}
+  .vt-btn{flex:1;min-height:42px;padding:0 8px;font-size:12.5px}
+  .apt-fav-btn{min-height:44px}
   .metric .m-tap{display:none}
   .dd-foot-note{font-size:10.5px}
   /* 모바일 거래 이력 표: 면적·거래유형 열을 잴어 가로 스크롤 없이 표시 */
@@ -307,6 +352,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .metric .m-sub{display:none}
   .nh-only-btn{font-size:12.5px;padding:0 10px;gap:5px}
   .nh-only-btn .nh-state{display:none !important}
+  .fav-only-btn{font-size:12.5px;padding:0 10px;gap:5px}
+  .fav-only-btn .fav-state{display:none !important}
 }
 </style>
 </head>
@@ -342,6 +389,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         <div class="dd-panel hidden" id="areaDdPanel" role="group" aria-label="전용면적 선택"></div>
       </div>
       <button type="button" class="nh-only-btn" id="newHighOnlyBtn" aria-pressed="false" aria-controls="dealList" title="오늘의 신고가 경신 거래만 모아 보기 (다시 누르면 해제)"><span class="nh-fire" aria-hidden="true">🔥</span><span class="nh-txt" id="newHighOnlyLabel">오늘의 신고가만 보기</span><span class="nh-count" id="newHighOnlyCount">0건</span><span class="nh-state" aria-hidden="true">✓ 적용 중</span></button>
+      <button type="button" class="fav-only-btn" id="favOnlyBtn" aria-pressed="false" aria-controls="dealList" title="★ 즐겨찾기한 관심 아파트의 거래만 모아 보기 (다시 누르면 해제)"><span class="fav-star" aria-hidden="true">★</span><span class="fav-txt" id="favOnlyLabel">관심 아파트만 보기</span><span class="fav-count" id="favOnlyCount">0</span><span class="fav-state" aria-hidden="true">✓ 적용 중</span></button>
     </div>
 
     <div class="metric-grid" id="metricCards"></div>
@@ -355,6 +403,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       </div>
       <select id="sortSelect" class="sort-select" aria-label="정렬">
         <option value="date">최근 계약순</option>
+        <option value="count" id="sortCountOpt" hidden>거래 많은순</option>
         <option value="price">거래금액 높은순</option>
         <option value="change">직전 대비 상승률순</option>
       </select>
@@ -363,7 +412,14 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     <div class="filter-row" id="badgeChips" aria-label="배지 필터"></div>
 
-    <div class="list-head"><span>거래 목록 <b id="listCount">0</b>건</span><span id="listWindowNote"></span></div>
+    <div class="view-bar">
+      <div class="view-toggle" role="group" aria-label="보기 방식">
+        <button type="button" class="vt-btn active" id="viewDealBtn" data-view-mode="deal" aria-pressed="true" title="거래 한 건씩 카드로 보기">📋 거래별 보기</button>
+        <button type="button" class="vt-btn" id="viewComplexBtn" data-view-mode="complex" aria-pressed="false" title="같은 아파트 단지의 거래를 하나로 묶어 보기">🏢 단지별 묶어보기</button>
+      </div>
+    </div>
+
+    <div class="list-head"><span id="listHeadText">거래 목록 <b id="listCount">0</b>건</span><span id="listWindowNote"></span></div>
     <div class="deal-list" id="dealList"></div>
   </section>
 
@@ -433,13 +489,15 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     { code: '41597', name: '동탄구', short: '동탄', city: '경기' }
   ];
 
-  var state = { regions: [], query: '', buckets: [], badge: 'all', sort: 'date' };
+  var state = { regions: [], query: '', buckets: [], badge: 'all', sort: 'date', viewMode: 'deal', favOnly: false };
+  try { if (sessionStorage.getItem('today_apt_view_mode_v1') === 'complex') state.viewMode = 'complex'; } catch (e) { /* 저장소를 쓸 수 없으면 기본 거래별 보기 */ }
   // 드롭다운 UI 상태(필터 값이 아닌 화면 상태)
   var ui = { openDd: null, smallOpen: false, regionScroll: 0, areaScroll: 0 };
   var AREA_PYEONG_MIN = 59; // 24평형 기준 전용면적(59㎡) 이상을 기본 표시
   var DATA = null, META = null, APTS = [], APT_BY_ID = {}, TODAY_DEALS = [];
   var cutWindow = '', cut3m = '', cut6m = '', cut5y = '';
   var currentAptId = null, currentAptBucket = null;
+  var lastVisibleDeals = null;
   var resizeTimer = null, lastNarrow = null;
   function isNarrow() {
     return Math.min(window.innerWidth || 1024, document.documentElement.clientWidth || 1024) < 640;
@@ -522,6 +580,53 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var txt = names.slice(0, 2).join('·');
     if (names.length > 2) txt += ' 외 ' + (names.length - 2) + '개';
     return '면적: ' + txt + ' (' + buckets.length + ')';
+  }
+
+  // ---------- ★ 관심 아파트 즐겨찾기 (localStorage + 메모리 fallback) ----------
+  var FAV_KEY = 'today_apt_favorites_v1';
+  function loadFavorites() {
+    var s = new Set();
+    try {
+      var raw = localStorage.getItem(FAV_KEY);
+      if (raw) {
+        var arr = JSON.parse(raw);
+        if (Array.isArray(arr)) arr.forEach(function (id) { if (id != null) s.add(String(id)); });
+      }
+    } catch (e) { /* localStorage 접근 불가(미니앱 등) → 메모리 저장소로 동작 */ }
+    return s;
+  }
+  var favorites = loadFavorites();
+  function saveFavorites() {
+    try { localStorage.setItem(FAV_KEY, JSON.stringify(Array.from(favorites))); } catch (e) { /* 메모리 fallback 유지 */ }
+  }
+  function isFavorite(id) { return favorites.has(String(id)); }
+  function toggleFavorite(id) {
+    id = String(id);
+    if (favorites.has(id)) { favorites.delete(id); saveFavorites(); return false; }
+    favorites.add(id); saveFavorites(); return true;
+  }
+  function favCount() {
+    var n = 0;
+    favorites.forEach(function (id) { if (APT_BY_ID[id]) n++; });
+    return n;
+  }
+  function favBtnHtml(id) {
+    var on = isFavorite(id);
+    var label = on ? '관심 아파트에서 빼기' : '관심 아파트로 추가';
+    return '<button type="button" class="fav-btn' + (on ? ' is-fav' : '') + '" data-fav="' + esc(id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + label + '" title="' + label + '">' + (on ? '★' : '☆') + '</button>';
+  }
+  function paintFavBtn(btn) {
+    var on = isFavorite(btn.getAttribute('data-fav'));
+    var label = on ? '관심 아파트에서 빼기' : '관심 아파트로 추가';
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    if (btn.classList.contains('apt-fav-btn')) {
+      btn.innerHTML = (on ? '★' : '☆') + ' <span>' + (on ? '관심 아파트 등록됨' : '관심 아파트') + '</span>';
+    } else {
+      btn.textContent = on ? '★' : '☆';
+      btn.classList.toggle('is-fav', on);
+    }
   }
 
   // ---------- data prep ----------
@@ -640,10 +745,17 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     return TODAY_DEALS.filter(function (d) { return regions.indexOf(d.apt.region) >= 0; });
   }
 
-  function buildRegionShareText(regions) {
+  function buildRegionShareText(regions, listOverride) {
     regions = regions || [];
-    var list = todayDealsFor(regions);
-    var label = regionsTitle(regions);
+    var list = listOverride || todayDealsFor(regions);
+    var titleBits = [];
+    if (state.favOnly) titleBits.push('★ 관심');
+    if (regions.length) titleBits.push(regionsTitle(regions));
+    if (state.buckets.length) titleBits.push(state.buckets.join('·') + '㎡');
+    if (state.badge === 'newhigh') titleBits.push('신고가');
+    else if (state.badge === 'drop') titleBits.push('급락');
+    if (state.query && state.query.trim()) titleBits.push("'" + state.query.trim() + "' 검색");
+    var label = titleBits.length ? titleBits.join(' ') : regionsTitle(regions);
     var asOf = META.asOfDate;
     var lines = [];
     lines.push('[' + label + ' 아파트 실거래] ' + asOf.replace(/-/g, '.') + ' 기준 (최근 ' + META.recentWindowDays + '일 계약)');
@@ -848,6 +960,70 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     return buildAptCommentary(apt, bucket);
   }
 
+  // ---------- 단지별 묶어보기 · 빈 상태 도우미 ----------
+  function complexKeyOf(apt) { return String(apt.id); }
+  function groupDealsByComplex(deals) {
+    var map = {}, out = [];
+    deals.forEach(function (d) {
+      var key = complexKeyOf(d.apt);
+      var g = map[key];
+      if (!g) {
+        g = { key: key, apt: d.apt, deals: [], newHighCount: 0, dropCount: 0, latest: null, maxChange: null };
+        map[key] = g; out.push(g);
+      }
+      g.deals.push(d);
+      if (d.isNewHigh) g.newHighCount++;
+      if (d.isDrop) g.dropCount++;
+      if (!g.latest || d.date > g.latest.date || (d.date === g.latest.date && d.price > g.latest.price)) g.latest = d;
+      if (d.changePrevPct != null && !isNaN(d.changePrevPct) && (g.maxChange == null || d.changePrevPct > g.maxChange)) g.maxChange = d.changePrevPct;
+    });
+    return out;
+  }
+  function sortComplexGroups(groups, sort) {
+    return groups.slice().sort(function (a, b) {
+      var dateCmp = a.latest.date < b.latest.date ? 1 : (a.latest.date > b.latest.date ? -1 : 0);
+      if (sort === 'price') return (b.latest.price - a.latest.price) || dateCmp || (b.deals.length - a.deals.length);
+      if (sort === 'change') return ((b.maxChange == null ? -999 : b.maxChange) - (a.maxChange == null ? -999 : a.maxChange)) || dateCmp;
+      if (sort === 'count') return (b.deals.length - a.deals.length) || dateCmp || (b.latest.price - a.latest.price);
+      return dateCmp || (b.deals.length - a.deals.length) || (b.latest.price - a.latest.price);
+    });
+  }
+  function complexCardHtml(g) {
+    var apt = g.apt;
+    var latest = g.latest;
+    var badges = '';
+    if (g.newHighCount > 0) badges += '<span class="badge badge-new">▲ 신고가 ' + g.newHighCount + '건</span>';
+    if (g.dropCount > 0) badges += '<span class="badge badge-drop">▼ 급락 ' + g.dropCount + '건</span>';
+    var chTxt = '';
+    if (g.maxChange != null) {
+      var chCls = g.maxChange > 0.0001 ? 'up' : (g.maxChange < -0.0001 ? 'down' : 'flat');
+      chTxt = '<span>최대 직전 대비 <b class="' + chCls + '">' + signedPct(g.maxChange) + '</b></span>';
+    }
+    var vsHiCls = latest.vsHighPct > 0.0001 ? 'up' : (latest.vsHighPct < -0.0001 ? 'down' : 'flat');
+    var href = '#apt/' + encodeURIComponent(apt.id) + '?area=' + latest.bucket;
+    return '<div class="deal cx-card" role="link" tabindex="0" data-cx-href="' + esc(href) + '" aria-label="' + esc(aptAreaLabel(apt) + ' ' + apt.dong + ' ' + apt.name + ' 단지 상세 보기') + '">' +
+      '<div class="deal-main">' +
+        '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + favBtnHtml(apt.id) + '</div>' +
+        '<div class="deal-name">' + esc(apt.name) + '<span class="cx-count">총 ' + g.deals.length + '건</span></div>' +
+        '<div class="deal-stats">' +
+          '<span>최근 거래 <b>' + latest.area + '㎡</b> · ' + latest.floor + '층 · ' + dotDate(latest.date) + '</span>' +
+          '<span>최고가 대비 <b class="' + vsHiCls + '">' + signedPct(latest.vsHighPct) + '</b></span>' +
+          chTxt +
+        '</div>' +
+      '</div>' +
+      '<div class="deal-price"><div class="p-main num">' + priceShort(latest.price) + '</div><div class="p-sub">최신 거래가 · ' + latest.area + '㎡</div><div class="p-go">단지 상세 ›</div></div>' +
+    '</div>';
+  }
+  function emptyStateHtml(favN) {
+    if (state.favOnly && favN === 0) {
+      return '<div class="empty empty-fav"><span class="empty-ico" aria-hidden="true">☆</span><b>아직 즐겨찾기한 아파트가 없어요</b>각 아파트 카드의 ☆ 버튼을 눌러 관심 아파트를 추가해 보세요.<div class="empty-actions"><button type="button" class="btn btn-primary" data-fav-off="1">전체 보기로 돌아가기</button></div></div>';
+    }
+    if (state.favOnly) {
+      return '<div class="empty empty-fav"><span class="empty-ico" aria-hidden="true">★</span><b>조건에 맞는 관심 아파트 거래가 없습니다</b>관심 아파트는 ' + favN + '곳이 있지만 현재 지역·면적·검색·배지 필터에 맞는 최근 ' + META.recentWindowDays + '일 거래가 없습니다.<div class="empty-actions"><button type="button" class="btn" data-fav-off="1">관심 아파트 필터 끄기</button></div></div>';
+    }
+    return '<div class="empty"><b>조건에 맞는 거래가 없습니다</b>검색어나 면적·배지 필터를 바꿔 보세요.</div>';
+  }
+
   // ---------- today view ----------
   function regionComment(regions) {
     regions = regions || [];
@@ -916,6 +1092,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var bigKeys = bucketKeys.filter(function (b) { return b >= AREA_PYEONG_MIN; });
     var smallKeys = bucketKeys.filter(function (b) { return b < AREA_PYEONG_MIN; });
     var filteredDeals = state.buckets.length ? regionDeals.filter(function (d) { return state.buckets.indexOf(d.bucket) >= 0; }) : regionDeals;
+    // ★ 관심 아파트만 보기 — 지역·면적 필터 위에 즐겨찾기 필터를 적용해 지표·목록·요약에 함께 반영
+    if (state.favOnly) filteredDeals = filteredDeals.filter(function (d) { return isFavorite(d.apt.id); });
     var nhN = filteredDeals.filter(function (d) { return d.isNewHigh; }).length;
     var drN = filteredDeals.filter(function (d) { return d.isDrop; }).length;
 
@@ -934,10 +1112,33 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     $('#newHighOnlyLabel').textContent = nhOn ? '오늘의 신고가만 보는 중' : '오늘의 신고가만 보기';
     $('#newHighOnlyCount').textContent = nhN + '건';
 
+    // ★ 관심 아파트만 보기 토글 — 즐겨찾기 개수 실시간 표시
+    var favN = favCount();
+    var favBtn = $('#favOnlyBtn');
+    favBtn.setAttribute('aria-pressed', state.favOnly ? 'true' : 'false');
+    favBtn.classList.toggle('is-active', state.favOnly);
+    $('#favOnlyLabel').textContent = state.favOnly ? '관심 아파트만 보는 중' : '관심 아파트만 보기';
+    $('#favOnlyCount').textContent = favN;
+
+    // 보기 방식 토글(거래별 ↔ 단지별 묶어보기) 상태 표시 · 단지별에서만 '거래 많은순' 정렬 노출
+    Array.prototype.forEach.call(document.querySelectorAll('.vt-btn'), function (btn) {
+      var on = btn.getAttribute('data-view-mode') === state.viewMode;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var countOpt = $('#sortCountOpt');
+    if (countOpt) {
+      var counting = state.viewMode === 'complex';
+      countOpt.hidden = !counting;
+      countOpt.disabled = !counting;
+      if (!counting && state.sort === 'count') { state.sort = 'date'; $('#sortSelect').value = 'date'; }
+    }
+
     // today comment
     $('#todayComment').innerHTML = '<div class="comment-head">오늘의 시장 한줄 코멘트 <span class="mini-tag">자동 생성</span></div><p>' + esc(regionComment(state.regions)) + '</p>';
 
-    $('#copyTodayLabel').textContent = (state.regions.length ? regionsShort(state.regions) + ' 오늘의 요약' : '오늘의 전체 요약') + ' 복사';
+    var copyLabel = state.favOnly ? '★ 관심 아파트 요약' : (state.regions.length ? regionsShort(state.regions) + ' 오늘의 요약' : '오늘의 전체 요약');
+    $('#copyTodayLabel').textContent = copyLabel + ' 복사';
 
     // area dropdown (59㎡=24평형 이상을 기본 표시, 59㎡ 미만은 접어 두고 펼치기)
     var aBtn = $('#areaDdBtn');
@@ -991,16 +1192,27 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       }
       return true;
     });
-    if (state.sort === 'price') list = list.slice().sort(function (a, b) { return b.price - a.price; });
-    else if (state.sort === 'change') list = list.slice().sort(function (a, b) { return (b.changePrevPct == null ? -999 : b.changePrevPct) - (a.changePrevPct == null ? -999 : a.changePrevPct); });
-
-    $('#listCount').textContent = list.length;
+    lastVisibleDeals = list;
     $('#listWindowNote').textContent = '최근 ' + META.recentWindowDays + '일 계약 · 신규 공개 거래 기준';
 
+    var complexMode = state.viewMode === 'complex';
+
     if (!list.length) {
-      $('#dealList').innerHTML = '<div class="empty"><b>조건에 맞는 거래가 없습니다</b>검색어나 면적·배지 필터를 바꿔 보세요.</div>';
+      $('#listHeadText').innerHTML = complexMode ? '단지 목록 <b id="listCount">0</b>곳' : '거래 목록 <b id="listCount">0</b>건';
+      $('#dealList').innerHTML = emptyStateHtml(favN);
       return;
     }
+
+    if (complexMode) {
+      var sortedGroups = sortComplexGroups(groupDealsByComplex(list), state.sort);
+      $('#listHeadText').innerHTML = '단지 목록 <b id="listCount">' + sortedGroups.length + '</b>곳 · 거래 ' + list.length + '건';
+      $('#dealList').innerHTML = sortedGroups.map(complexCardHtml).join('');
+      return;
+    }
+
+    $('#listHeadText').innerHTML = '거래 목록 <b id="listCount">' + list.length + '</b>건';
+    if (state.sort === 'price') list = list.slice().sort(function (a, b) { return b.price - a.price; });
+    else if (state.sort === 'change') list = list.slice().sort(function (a, b) { return (b.changePrevPct == null ? -999 : b.changePrevPct) - (a.changePrevPct == null ? -999 : a.changePrevPct); });
 
     var html = list.map(function (d) {
       var apt = d.apt;
@@ -1022,7 +1234,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       var meta = d.area + '㎡ · ' + d.floor + '층' + (d.dong ? ' · ' + d.dong + '동' : '') + (d.dealingGbn ? ' · ' + d.dealingGbn : '') + ' · ' + dotDate(d.date) + ' 계약';
       return '<a class="deal" href="#apt/' + encodeURIComponent(apt.id) + '?area=' + d.bucket + '">' +
         '<div class="deal-main">' +
-          '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + '</div>' +
+          '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + favBtnHtml(apt.id) + '</div>' +
           '<div class="deal-name">' + esc(apt.name) + '<span class="deal-meta">' + esc(meta) + '</span></div>' +
           '<div class="deal-stats">' +
             '<span>' + prevTxt + '</span>' +
@@ -1212,7 +1424,10 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       '<a class="back-link" href="' + esc(regionsHash(state.regions)) + '">← 오늘의 실거래로</a>' +
       '<div class="card apt-head">' +
         '<div class="crumb">' + esc(ri.city) + ' ' + esc(ri.name) + (apt.district ? ' ' + esc(apt.district) : '') + ' · ' + esc(apt.dong) + '</div>' +
-        '<h2>' + esc(apt.name) + ' <span style="font-size:.62em;font-weight:700;color:var(--blue)">' + bucket + '㎡ 실거래가</span></h2>' +
+        '<div class="apt-title-row">' +
+          '<h2>' + esc(apt.name) + ' <span style="font-size:.62em;font-weight:700;color:var(--blue)">' + bucket + '㎡ 실거래가</span></h2>' +
+          '<button type="button" class="apt-fav-btn" id="aptFavBtn" data-fav="' + esc(apt.id) + '" aria-pressed="' + (isFavorite(apt.id) ? 'true' : 'false') + '">' + (isFavorite(apt.id) ? '★' : '☆') + ' <span>' + (isFavorite(apt.id) ? '관심 아파트 등록됨' : '관심 아파트') + '</span></button>' +
+        '</div>' +
         '<div class="apt-sub">' + esc(ageTxt) + hhTxt + ' · 전용면적 ' + bucket + '㎡ 기준 · 기준일 ' + dashDate(META.asOfDate) + '</div>' +
         chips +
         '<div class="apt-actions">' +
@@ -1238,6 +1453,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       '</div>';
 
     $('#viewApt').innerHTML = html;
+    var aptFavEl = $('#aptFavBtn');
+    if (aptFavEl) paintFavBtn(aptFavEl);
 
     Array.prototype.forEach.call(document.querySelectorAll('#viewApt .area-chip'), function (btn) {
       btn.addEventListener('click', function () {
@@ -1382,7 +1599,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     renderToday();
   });
   $('#copyTodayBtn').addEventListener('click', function () {
-    copyText(buildRegionShareText(state.regions));
+    copyText(buildRegionShareText(state.regions, lastVisibleDeals));
   });
   // 🔥 오늘의 신고가만 보기 토글 — 배지 필터 state.badge와 같은 상태를 공유
   $('#newHighOnlyBtn').addEventListener('click', function () {
@@ -1391,6 +1608,68 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     ui.openDd = null;
     renderToday();
     toast(wasOn ? '전체 거래를 표시합니다.' : '오늘의 신고가 경신 거래만 표시합니다.');
+  });
+  // ★ 관심 아파트만 보기 토글
+  $('#favOnlyBtn').addEventListener('click', function () {
+    state.favOnly = !state.favOnly;
+    ui.openDd = null;
+    renderToday();
+    if (state.favOnly) {
+      var n = favCount();
+      toast(n ? '★ 관심 아파트 ' + n + '곳의 거래만 표시합니다.' : '아직 즐겨찾기한 아파트가 없어요. 카드의 ☆ 버튼으로 추가해 보세요.');
+    } else {
+      toast('전체 거래를 표시합니다.');
+    }
+  });
+  // 보기 방식 전환(📋 거래별 보기 ↔ 🏢 단지별 묶어보기)
+  function setViewMode(mode) {
+    if (state.viewMode === mode) return;
+    state.viewMode = mode;
+    try { sessionStorage.setItem('today_apt_view_mode_v1', mode); } catch (e) {}
+    ui.openDd = null;
+    renderToday();
+    toast(mode === 'complex' ? '아파트 단지별로 묶어서 보여 드립니다.' : '거래별로 보여 드립니다.');
+  }
+  $('#viewDealBtn').addEventListener('click', function () { setViewMode('deal'); });
+  $('#viewComplexBtn').addEventListener('click', function () { setViewMode('complex'); });
+
+  // ★ 즐겨찾기 토글 — 캡처 단계에서 처리해 카드 링크 이동·이벤트 버블링을 막음
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-fav]') : null;
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var id = btn.getAttribute('data-fav');
+    if (!APT_BY_ID[id]) return;
+    var added = toggleFavorite(id);
+    var nm = APT_BY_ID[id].name;
+    if (currentAptId && !$('#viewApt').hidden) {
+      paintFavBtn(btn);
+    } else {
+      renderToday();
+    }
+    toast(added ? '★ ' + nm + ' 관심 아파트에 추가했습니다.' : '☆ ' + nm + ' 관심 아파트에서 뺐습니다.');
+  }, true);
+
+  // 단지별 카드 클릭/키보드 → 단지 상세, 빈 상태의 필터 해제 버튼
+  $('#dealList').addEventListener('click', function (e) {
+    var off = e.target && e.target.closest ? e.target.closest('[data-fav-off]') : null;
+    if (off) {
+      state.favOnly = false;
+      renderToday();
+      toast('전체 거래를 표시합니다.');
+      return;
+    }
+    if (e.target.closest && e.target.closest('[data-fav]')) return;
+    var card = e.target && e.target.closest ? e.target.closest('[data-cx-href]') : null;
+    if (card) location.hash = card.getAttribute('data-cx-href');
+  });
+  $('#dealList').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var card = e.target && e.target.closest ? e.target.closest('[data-cx-href]') : null;
+    if (!card || e.target !== card) return;
+    e.preventDefault();
+    location.hash = card.getAttribute('data-cx-href');
   });
   // 요약 지표 카드 클릭 — 신고가 카드 = 신고가만 보기 토글, 총 거래 카드 = 전체 해제
   $('#metricCards').addEventListener('click', function (e) {
