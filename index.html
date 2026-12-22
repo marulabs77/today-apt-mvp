@@ -90,10 +90,36 @@ button{font-family:inherit}
 .dd-apply{background:var(--blue);border-color:var(--blue);color:#fff}
 .dd-apply:hover{background:#1e40af;border-color:#1e40af}
 
+/* ---------- 오늘의 신고가만 보기 전용 토글 버튼 ---------- */
+.nh-only-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 15px;border-radius:12px;border:1.5px solid #fdba74;background:linear-gradient(180deg,#fff7ed,#ffedd5);color:#b91c1c;font-size:13.5px;font-weight:800;letter-spacing:-.01em;cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s,transform .15s;white-space:nowrap;flex:1 1 auto;min-width:0;box-shadow:0 2px 8px rgba(234,88,12,.12)}
+.nh-only-btn:hover{border-color:#f97316;background:#ffedd5}
+.nh-only-btn:active{transform:scale(.985)}
+.nh-only-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.nh-only-btn .nh-fire{flex:none;font-size:15px;line-height:1}
+.nh-only-btn .nh-count{flex:none;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;background:#fff;border:1px solid #fdba74;border-radius:999px;padding:1px 8px;color:#b91c1c;line-height:1.5}
+.nh-only-btn .nh-state{display:none;flex:none;font-size:11px;font-weight:800;background:rgba(255,255,255,.22);border-radius:999px;padding:1px 7px;line-height:1.5}
+.nh-only-btn[aria-pressed="true"]{background:linear-gradient(180deg,#dc2626,#b91c1c);border-color:#b91c1c;color:#fff;box-shadow:0 4px 14px rgba(220,38,38,.32)}
+.nh-only-btn[aria-pressed="true"]:hover{background:#b91c1c;border-color:#991b1b}
+.nh-only-btn[aria-pressed="true"] .nh-count{background:#fff;border-color:#fff;color:#b91c1c}
+.nh-only-btn[aria-pressed="true"] .nh-state{display:inline-flex}
+
 /* ---------- metric cards ---------- */
 .metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .metric{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+button.metric{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;-webkit-appearance:none;appearance:none}
+button.metric:hover{border-color:var(--blue-line);box-shadow:0 6px 18px rgba(37,99,235,.10)}
+button.metric:active{transform:scale(.99)}
+button.metric:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+button.metric.is-active{border-color:var(--blue2);box-shadow:0 0 0 2px rgba(37,99,235,.28),var(--shadow)}
+button.metric.m-up.is-active{border-color:var(--up);box-shadow:0 0 0 2px rgba(220,38,38,.28),var(--shadow)}
+button.metric.m-down.is-active{border-color:var(--down);box-shadow:0 0 0 2px rgba(29,78,216,.28),var(--shadow)}
 .metric .m-label{font-size:12.5px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:5px}
+.metric .m-tap{margin-left:auto;flex:none;font-size:10px;font-weight:700;color:var(--blue2);background:var(--blue-soft);border-radius:999px;padding:1px 6px;line-height:1.5;white-space:nowrap}
+button.metric.m-up .m-tap{color:#b91c1c;background:var(--up-soft)}
+button.metric.m-down .m-tap{color:var(--down);background:var(--down-soft)}
+.metric.is-active .m-tap{background:var(--blue2);color:#fff}
+button.metric.m-up.is-active .m-tap{background:var(--up)}
+button.metric.m-down.is-active .m-tap{background:var(--down)}
 .metric .m-value{font-size:clamp(22px,3.4vw,30px);font-weight:800;letter-spacing:-.03em;margin-top:4px;line-height:1.15}
 .metric .m-value small{font-size:13px;font-weight:700;color:var(--muted);margin-left:2px}
 .metric .m-sub{font-size:11.5px;color:var(--muted);margin-top:3px}
@@ -257,6 +283,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .dd-btn{height:40px;flex:0 1 auto;justify-content:space-between;min-width:0}
   .dd-label{max-width:calc(100vw - 76px)}
   .dd-panel{width:100%;max-width:360px}
+  .nh-only-btn{flex:1 1 100%;order:3;height:44px;padding:0 12px;font-size:13px}
+  .metric .m-tap{display:none}
   .dd-foot-note{font-size:10.5px}
   /* 모바일 거래 이력 표: 면적·거래유형 열을 잴어 가로 스크롤 없이 표시 */
   canvas, svg{max-width:100%}
@@ -269,6 +297,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 }
 @media (max-width:380px){
   .metric .m-sub{display:none}
+  .nh-only-btn{font-size:12.5px;padding:0 10px;gap:5px}
+  .nh-only-btn .nh-state{display:none !important}
 }
 </style>
 </head>
@@ -303,6 +333,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         <button type="button" class="dd-btn" id="areaDdBtn" aria-haspopup="true" aria-expanded="false" aria-controls="areaDdPanel"><span class="dd-label" id="areaDdLabel">면적: 전체</span><span class="dd-caret" aria-hidden="true">▾</span></button>
         <div class="dd-panel hidden" id="areaDdPanel" role="group" aria-label="전용면적 선택"></div>
       </div>
+      <button type="button" class="nh-only-btn" id="newHighOnlyBtn" aria-pressed="false" aria-controls="dealList" title="오늘의 신고가 경신 거래만 모아 보기 (다시 누르면 해제)"><span class="nh-fire" aria-hidden="true">🔥</span><span class="nh-txt" id="newHighOnlyLabel">오늘의 신고가만 보기</span><span class="nh-count" id="newHighOnlyCount">0건</span><span class="nh-state" aria-hidden="true">✓ 적용 중</span></button>
     </div>
 
     <div class="metric-grid" id="metricCards"></div>
@@ -863,21 +894,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     if (ui.openDd === 'region') { var rBody = rPanel.querySelector('.dd-body'); if (rBody) rBody.scrollTop = ui.regionScroll; }
 
     var regionDeals = todayDealsFor(state.regions);
-    var nhN = regionDeals.filter(function (d) { return d.isNewHigh; }).length;
-    var drN = regionDeals.filter(function (d) { return d.isDrop; }).length;
 
-    // metric cards
-    $('#metricCards').innerHTML =
-      '<div class="metric m-total"><div class="m-label"><span class="m-ico">≡</span>총 거래 건수</div><div class="m-value num">' + regionDeals.length + '<small>건</small></div><div class="m-sub">최근 ' + META.recentWindowDays + '일 계약 기준</div></div>' +
-      '<div class="metric m-up"><div class="m-label"><span class="m-ico">▲</span>신고가 경신</div><div class="m-value num">' + nhN + '<small>건</small></div><div class="m-sub">5년 최고가를 넘어선 거래</div></div>' +
-      '<div class="metric m-down"><div class="m-label"><span class="m-ico">▼</span>10% 이상 하락</div><div class="m-value num">' + drN + '<small>건</small></div><div class="m-sub">5년 최고가 대비 -10% 이하</div></div>';
-
-    // today comment
-    $('#todayComment').innerHTML = '<div class="comment-head">오늘의 시장 한줄 코멘트 <span class="mini-tag">자동 생성</span></div><p>' + esc(regionComment(state.regions)) + '</p>';
-
-    $('#copyTodayLabel').textContent = (state.regions.length ? regionsShort(state.regions) + ' 오늘의 요약' : '오늘의 전체 요약') + ' 복사';
-
-    // area dropdown (59㎡=24평형 이상을 기본 표시, 59㎡ 미만은 접어 두고 펼치기)
+    // 면적 필터 상태 정리 후 지역+면적 기준 목록·건수 계산
     var bucketCounts = {};
     regionDeals.forEach(function (d) { bucketCounts[d.bucket] = (bucketCounts[d.bucket] || 0) + 1; });
     var bucketKeys = Object.keys(bucketCounts).map(Number).sort(function (a, b) { return a - b; });
@@ -887,6 +905,31 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var bucketAllOn = state.buckets.length === 0;
     var bigKeys = bucketKeys.filter(function (b) { return b >= AREA_PYEONG_MIN; });
     var smallKeys = bucketKeys.filter(function (b) { return b < AREA_PYEONG_MIN; });
+    var filteredDeals = state.buckets.length ? regionDeals.filter(function (d) { return state.buckets.indexOf(d.bucket) >= 0; }) : regionDeals;
+    var nhN = filteredDeals.filter(function (d) { return d.isNewHigh; }).length;
+    var drN = filteredDeals.filter(function (d) { return d.isDrop; }).length;
+
+    // metric cards — 눌러서 배지 필터(state.badge)와 동일하게 연동
+    var badgeIs = function (b) { return state.badge === b ? 'true' : 'false'; };
+    $('#metricCards').innerHTML =
+      '<button type="button" class="metric m-total' + (state.badge === 'all' ? ' is-active' : '') + '" data-metric="total" aria-pressed="' + badgeIs('all') + '" title="전체 거래 보기"><div class="m-label"><span class="m-ico">≡</span>총 거래 건수<span class="m-tap">전체 보기</span></div><div class="m-value num">' + filteredDeals.length + '<small>건</small></div><div class="m-sub">최근 ' + META.recentWindowDays + '일 계약 기준 · 누르면 전체</div></button>' +
+      '<button type="button" class="metric m-up' + (state.badge === 'newhigh' ? ' is-active' : '') + '" data-metric="newhigh" aria-pressed="' + badgeIs('newhigh') + '" title="신고가 거래만 보기"><div class="m-label"><span class="m-ico">▲</span>신고가 경신<span class="m-tap">신고가만 보기</span></div><div class="m-value num">' + nhN + '<small>건</small></div><div class="m-sub">5년 최고가를 넘어선 거래 · 눌러서 신고가만</div></button>' +
+      '<button type="button" class="metric m-down' + (state.badge === 'drop' ? ' is-active' : '') + '" data-metric="drop" aria-pressed="' + badgeIs('drop') + '" title="10% 이상 하락 거래만 보기"><div class="m-label"><span class="m-ico">▼</span>10% 이상 하락<span class="m-tap">급락만 보기</span></div><div class="m-value num">' + drN + '<small>건</small></div><div class="m-sub">5년 최고가 대비 -10% 이하 · 눌러서 급락만</div></button>';
+
+    // 오늘의 신고가만 보기 전용 버튼 — 배지 필터(state.badge)와 완전히 동기화
+    var nhOn = state.badge === 'newhigh';
+    var nhBtn = $('#newHighOnlyBtn');
+    nhBtn.setAttribute('aria-pressed', nhOn ? 'true' : 'false');
+    nhBtn.classList.toggle('is-active', nhOn);
+    $('#newHighOnlyLabel').textContent = nhOn ? '오늘의 신고가만 보는 중' : '오늘의 신고가만 보기';
+    $('#newHighOnlyCount').textContent = nhN + '건';
+
+    // today comment
+    $('#todayComment').innerHTML = '<div class="comment-head">오늘의 시장 한줄 코멘트 <span class="mini-tag">자동 생성</span></div><p>' + esc(regionComment(state.regions)) + '</p>';
+
+    $('#copyTodayLabel').textContent = (state.regions.length ? regionsShort(state.regions) + ' 오늘의 요약' : '오늘의 전체 요약') + ' 복사';
+
+    // area dropdown (59㎡=24평형 이상을 기본 표시, 59㎡ 미만은 접어 두고 펼치기)
     var aBtn = $('#areaDdBtn');
     aBtn.classList.toggle('has-sel', !bucketAllOn);
     aBtn.setAttribute('aria-expanded', ui.openDd === 'area' ? 'true' : 'false');
@@ -916,7 +959,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     // badge chips
     var bHtml = '<span class="filter-label">배지</span>';
-    bHtml += '<button type="button" class="chip' + (state.badge === 'all' ? ' active' : '') + '" data-badge="all">전체 <small>' + regionDeals.length + '</small></button>';
+    bHtml += '<button type="button" class="chip' + (state.badge === 'all' ? ' active' : '') + '" data-badge="all" aria-pressed="' + badgeIs('all') + '">전체 <small>' + filteredDeals.length + '</small></button>';
     bHtml += '<button type="button" class="chip chip-new' + (state.badge === 'newhigh' ? ' active' : '') + '" data-badge="newhigh">▲ 신고가 <small>' + nhN + '</small></button>';
     bHtml += '<button type="button" class="chip chip-drop' + (state.badge === 'drop' ? ' active' : '') + '" data-badge="drop">▼ 급락(-10%↓) <small>' + drN + '</small></button>';
     $('#badgeChips').innerHTML = bHtml;
@@ -929,8 +972,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     // filter list
     var q = (state.query || '').trim().toLowerCase().replace(/\s+/g, '');
-    var list = regionDeals.filter(function (d) {
-      if (state.buckets.length && state.buckets.indexOf(d.bucket) === -1) return false;
+    var list = filteredDeals.filter(function (d) {
       if (state.badge === 'newhigh' && !d.isNewHigh) return false;
       if (state.badge === 'drop' && !d.isDrop) return false;
       if (q) {
@@ -1331,6 +1373,36 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   });
   $('#copyTodayBtn').addEventListener('click', function () {
     copyText(buildRegionShareText(state.regions));
+  });
+  // 🔥 오늘의 신고가만 보기 토글 — 배지 필터 state.badge와 같은 상태를 공유
+  $('#newHighOnlyBtn').addEventListener('click', function () {
+    var wasOn = state.badge === 'newhigh';
+    state.badge = wasOn ? 'all' : 'newhigh';
+    ui.openDd = null;
+    renderToday();
+    toast(wasOn ? '전체 거래를 표시합니다.' : '오늘의 신고가 경신 거래만 표시합니다.');
+  });
+  // 요약 지표 카드 클릭 — 신고가 카드 = 신고가만 보기 토글, 총 거래 카드 = 전체 해제
+  $('#metricCards').addEventListener('click', function (e) {
+    var card = e.target && e.target.closest ? e.target.closest('[data-metric]') : null;
+    if (!card) return;
+    var m = card.getAttribute('data-metric');
+    if (m === 'total') {
+      if (state.badge === 'all') return;
+      state.badge = 'all';
+      renderToday();
+      toast('전체 거래를 표시합니다.');
+    } else if (m === 'newhigh') {
+      var offNh = state.badge === 'newhigh';
+      state.badge = offNh ? 'all' : 'newhigh';
+      renderToday();
+      toast(offNh ? '전체 거래를 표시합니다.' : '오늘의 신고가 경신 거래만 표시합니다.');
+    } else if (m === 'drop') {
+      var offDr = state.badge === 'drop';
+      state.badge = offDr ? 'all' : 'drop';
+      renderToday();
+      toast(offDr ? '전체 거래를 표시합니다.' : '10% 이상 하락한 거래만 표시합니다.');
+    }
   });
   $('#shareModalClose').addEventListener('click', function () { $('#shareModal').classList.add('hidden'); });
   $('#shareModalSelect').addEventListener('click', function () {
