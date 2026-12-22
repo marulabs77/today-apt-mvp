@@ -9,7 +9,7 @@
 
 사용 예:
   export MOLIT_API_KEY="발급받은_서비스키"
-  python3 fetch_molit.py                       # 3개 지역 × 최근 60개월 → data.json
+  python3 fetch_molit.py                       # 6개 지역 × 최근 60개월 → data.json
   python3 fetch_molit.py --months 12           # 최근 12개월만
   python3 fetch_molit.py --out ../data.json    # 출력 경로 지정
   python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트 자체 점검
@@ -55,6 +55,11 @@ REGIONS = [
      "districts": {"41131": "수정구", "41133": "중원구", "41135": "분당구"}},
     {"code": "41450", "name": "하남시", "short": "하남", "city": "경기",
      "lawdCodes": ["41450"], "districts": {}},
+    # 2026년 화성특례시 구 설치 이후 국토교통부 API는 화성시가 아니라 동탄구 전용
+    # 법정동 코드 41597로 응답한다(구 코드 41590은 0건). 41597 응답의 동은 반송동·석우동·
+    # 능동·오산동·청계동·영천동·목동·산척동·송동·장지동·신동·여울동 등 동탄권역이다.
+    {"code": "41597", "name": "동탄구", "short": "동탄", "city": "경기",
+     "lawdCodes": ["41597"], "districts": {}},
 ]
 
 
