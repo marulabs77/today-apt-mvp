@@ -39,12 +39,39 @@ API_URL = (
 )
 KST = timezone(timedelta(hours=9))
 
-# 대상 지역: 법정동 코드 앞 5자리
+# 대상 지역
+# - code: 화면·데이터에서 쓰는 지역(그룹) 코드. 성남시는 수정구·중원구·분당구를 하나로 묶는다.
+# - lawdCodes: 실제 API 조회에 쓰는 법정동 코드 앞 5자리. 단지 ID는 원래 시군구 코드 prefix를 유지한다.
+# - districts: 시군구 코드 → 화면 표시용 구 이름 (예: 성남시 분당구)
 REGIONS = [
-    {"code": "11710", "name": "송파구", "short": "송파", "city": "서울"},
-    {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기"},
-    {"code": "41450", "name": "하남시", "short": "하남", "city": "경기"},
+    {"code": "11710", "name": "송파구", "short": "송파", "city": "서울",
+     "lawdCodes": ["11710"], "districts": {}},
+    {"code": "11740", "name": "강동구", "short": "강동", "city": "서울",
+     "lawdCodes": ["11740"], "districts": {}},
+    {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기",
+     "lawdCodes": ["41117"], "districts": {}},
+    {"code": "41130", "name": "성남시", "short": "성남", "city": "경기",
+     "lawdCodes": ["41131", "41133", "41135"],
+     "districts": {"41131": "수정구", "41133": "중원구", "41135": "분당구"}},
+    {"code": "41450", "name": "하남시", "short": "하남", "city": "경기",
+     "lawdCodes": ["41450"], "districts": {}},
 ]
+
+
+def region_lawd_codes(region: dict) -> list[str]:
+    return region.get("lawdCodes") or [region["code"]]
+
+
+def public_region(region: dict) -> dict:
+    """meta.regions에 저장할 공개 필드."""
+    return {
+        "code": region["code"],
+        "name": region["name"],
+        "short": region["short"],
+        "city": region["city"],
+        "lawdCodes": region_lawd_codes(region),
+        "districts": region.get("districts") or {},
+    }
 
 RECENT_WINDOW_DAYS = 45   # "오늘의 실거래" 목록 기준: 기준일로부터 최근 N일 계약분
 HISTORY_YEARS = 5
@@ -383,55 +410,62 @@ def collect(regions: list[dict], months: list[str], base_url: str, service_key: 
 
     for region in regions:
         code = region["code"]
+        districts = region.get("districts") or {}
         region_deals = 0
-        for ymd in months:
-            try:
-                raw_items, pages = fetch_month(base_url, service_key, code, ymd, num_rows, max_pages)
-                requests_made += pages
-            except ApiError as e:
-                warnings.append(f"{code}/{ymd}: {e}")
-                print(f"  ! {code}/{ymd} 실패: {e}", file=sys.stderr)
-                continue
-            if verbose:
-                print(f"  · {code}/{ymd}: {len(raw_items)}건")
-            for raw in raw_items:
-                name = (raw.get("aptNm") or "").strip()
-                if not name:
-                    invalid_skipped += 1
+        for lawd_cd in region_lawd_codes(region):
+            district = districts.get(lawd_cd, "")
+            for ymd in months:
+                try:
+                    raw_items, pages = fetch_month(base_url, service_key, lawd_cd, ymd, num_rows, max_pages)
+                    requests_made += pages
+                except ApiError as e:
+                    warnings.append(f"{lawd_cd}/{ymd}: {e}")
+                    print(f"  ! {lawd_cd}/{ymd} 실패: {e}", file=sys.stderr)
                     continue
-                if (raw.get("cdealType") or "").strip().upper() == "O":
-                    canceled_skipped += 1
-                    continue
-                deal = normalize_item(raw)
-                if deal is None:
-                    invalid_skipped += 1
-                    continue
-                apt_seq = (raw.get("aptSeq") or "").strip()
-                apt_id = apt_seq if apt_seq else f"{code}-{name.replace(' ', '')}"
-                dedupe_key = (apt_id, deal["date"], deal["price"], deal["area"],
-                              deal["floor"], deal["dong"], deal["dealingGbn"])
-                if dedupe_key in seen_deals:
-                    continue
-                seen_deals.add(dedupe_key)
+                if verbose:
+                    print(f"  · {lawd_cd}/{ymd}: {len(raw_items)}건")
+                for raw in raw_items:
+                    name = (raw.get("aptNm") or "").strip()
+                    if not name:
+                        invalid_skipped += 1
+                        continue
+                    if (raw.get("cdealType") or "").strip().upper() == "O":
+                        canceled_skipped += 1
+                        continue
+                    deal = normalize_item(raw)
+                    if deal is None:
+                        invalid_skipped += 1
+                        continue
+                    apt_seq = (raw.get("aptSeq") or "").strip()
+                    # 단지 ID는 원래 시군구 코드 prefix(예: 41135-...)를 유지해 충돌을 막는다.
+                    apt_id = apt_seq if apt_seq else f"{lawd_cd}-{name.replace(' ', '')}"
+                    dedupe_key = (apt_id, deal["date"], deal["price"], deal["area"],
+                                  deal["floor"], deal["dong"], deal["dealingGbn"])
+                    if dedupe_key in seen_deals:
+                        continue
+                    seen_deals.add(dedupe_key)
 
-                apt = apartments.get(apt_id)
-                if apt is None:
-                    apt = {
-                        "id": apt_id,
-                        "aptSeq": apt_seq,
-                        "name": name,
-                        "region": code,
-                        "dong": (raw.get("umdNm") or "").strip(),
-                        "buildYear": _to_int(raw.get("buildYear")) or None,
-                        "households": 0,
-                        "deals": [],
-                    }
-                    apartments[apt_id] = apt
-                elif not apt.get("dong") and raw.get("umdNm"):
-                    apt["dong"] = raw["umdNm"].strip()
-                apt["deals"].append(deal)
-                region_deals += 1
-        print(f"[{code} {region['name']}] {len(months)}개월 · {region_deals}건 수집")
+                    apt = apartments.get(apt_id)
+                    if apt is None:
+                        apt = {
+                            "id": apt_id,
+                            "aptSeq": apt_seq,
+                            "name": name,
+                            "region": code,
+                            "lawdCode": lawd_cd,
+                            "district": district,
+                            "dong": (raw.get("umdNm") or "").strip(),
+                            "buildYear": _to_int(raw.get("buildYear")) or None,
+                            "households": 0,
+                            "deals": [],
+                        }
+                        apartments[apt_id] = apt
+                    elif not apt.get("dong") and raw.get("umdNm"):
+                        apt["dong"] = raw["umdNm"].strip()
+                    apt["deals"].append(deal)
+                    region_deals += 1
+        label = f"{region['name']}" + (f" ({'/'.join(region_lawd_codes(region))})" if len(region_lawd_codes(region)) > 1 else "")
+        print(f"[{code} {label}] {len(months)}개월 · {region_deals}건 수집")
 
     return {
         "apartments": apartments,
@@ -470,8 +504,9 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
         "recentWindowDays": RECENT_WINDOW_DAYS,
         "historyYears": HISTORY_YEARS,
         "priceUnit": "만원",
-        "regions": regions,
-        "monthsCovered": [months[0], months[-1]] if months else [],
+        "regions": [public_region(r) for r in regions],
+        "monthsCovered": list(months),
+        "monthsRange": [months[0], months[-1]] if months else [],
         "api": {"endpoint": base_url, "requests": requests,
                 "canceledSkipped": canceled_skipped},
         "warnings": warnings[:50],
@@ -581,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--months", type=int, default=60, help="수집할 최근 개월 수 (기본 60 = 5년)")
     parser.add_argument("--as-of", default=None, help="기준일 YYYY-MM-DD (기본: 오늘 KST)")
     parser.add_argument("--regions", default=",".join(r["code"] for r in REGIONS),
-                        help="법정동 코드 앞 5자리 쉼표 구분 (기본: 11710,41117,41450)")
+                        help="지역 코드 쉼표 구분 (기본: " + ",".join(r["code"] for r in REGIONS) + ")")
     parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "data.json"),
                         help="출력 JSON 경로 (기본: 스크립트와 같은 폴더의 data.json)")
     parser.add_argument("--delay", type=float, default=0.12, help="요청 간 대기(초)")
@@ -609,8 +644,20 @@ def main(argv: list[str] | None = None) -> int:
 
     as_of = date.fromisoformat(args.as_of) if args.as_of else datetime.now(KST).date()
     wanted = [c.strip() for c in args.regions.split(",") if c.strip()]
-    regions = [r for r in REGIONS if r["code"] in wanted]
-    missing = [c for c in wanted if c not in {r["code"] for r in REGIONS}]
+    # 그룹 코드(41130)뿐 아니라 원 시군구 코드(41131/41133/41135)도 해당 그룹으로 받아 준다.
+    matched_codes: set[str] = set()
+    missing: list[str] = []
+    for c in wanted:
+        hit = None
+        for r in REGIONS:
+            if c == r["code"] or c in region_lawd_codes(r):
+                hit = r
+                break
+        if hit is None:
+            missing.append(c)
+        else:
+            matched_codes.add(hit["code"])
+    regions = [r for r in REGIONS if r["code"] in matched_codes]
     if missing:
         print(f"알 수 없는 지역 코드(무시): {', '.join(missing)}", file=sys.stderr)
     if not regions:
