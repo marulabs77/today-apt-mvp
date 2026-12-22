@@ -54,17 +54,41 @@ button{font-family:inherit}
 .hero h1{margin:0 0 6px;font-size:clamp(21px,3.2vw,28px);letter-spacing:-.03em;line-height:1.3}
 .hero p{margin:0;color:var(--muted);font-size:13.5px}
 
-/* ---------- region tabs ---------- */
-.region-tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.region-tabs::-webkit-scrollbar{display:none}
-.rtab{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink2);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.15s}
-.rtab:hover{border-color:var(--blue-line)}
-.rtab .n{font-size:11.5px;font-weight:700;background:#f1f5f9;color:var(--muted);border-radius:999px;padding:1px 7px}
-.rtab.active{background:#0f172a;border-color:#0f172a;color:#fff}
-.rtab.active .n{background:rgba(255,255,255,.18);color:#fff}
-.rtab .tick{flex:none;width:16px;height:16px;border-radius:5px;border:1.5px solid #cbd5e1;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:900;line-height:1;color:transparent;transition:.15s}
-.rtab:hover .tick{border-color:var(--blue2)}
-.rtab.active .tick{background:#3b82f6;border-color:#3b82f6;color:#fff}
+/* ---------- dropdown filters (지역·면적 다중 선택) ---------- */
+.dd-row{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.dd{position:static;display:flex;max-width:100%}
+.dd-btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);font-size:13.5px;font-weight:700;cursor:pointer;transition:.15s;max-width:100%}
+.dd-btn:hover{border-color:var(--blue-line)}
+.dd-btn.has-sel{background:var(--blue-soft);border-color:var(--blue2);color:var(--blue)}
+.dd-btn[aria-expanded="true"]{border-color:var(--blue2);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.dd-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(64vw,420px)}
+.dd-caret{flex:none;font-size:10.5px;color:var(--muted);transition:transform .15s}
+.dd-btn.has-sel .dd-caret{color:var(--blue)}
+.dd-btn[aria-expanded="true"] .dd-caret{transform:rotate(180deg)}
+.dd-panel{position:absolute;top:calc(100% + 6px);left:0;width:min(360px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 44px rgba(15,23,42,.2);z-index:35;overflow:hidden}
+.dd-body{max-height:min(56vh,360px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px}
+.dd-item{display:flex;align-items:center;gap:9px;min-height:44px;padding:4px 8px;border-radius:9px;cursor:pointer;font-size:13.5px;color:var(--ink2);font-weight:600}
+.dd-item:hover{background:#f8fafc}
+.dd-item input[type="checkbox"]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--blue2);cursor:pointer}
+.dd-item-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-item-main small{font-size:11.5px;color:var(--muted);font-weight:600}
+.dd-item-n{flex:none;font-size:11.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;background:#f1f5f9;border-radius:999px;padding:1px 8px}
+.dd-item.on{background:var(--blue-soft);color:var(--blue)}
+.dd-item.on .dd-item-n{background:#dbeafe;color:var(--blue)}
+.dd-item.on .dd-item-main small{color:var(--blue)}
+.dd-all{border-bottom:1px solid var(--line);border-radius:9px 9px 0 0;margin-bottom:2px}
+.dd-more{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;min-height:44px;margin-top:6px;border:1px dashed var(--blue-line);border-radius:10px;background:#f8fafc;color:var(--blue);font-size:12.5px;font-weight:700;cursor:pointer;padding:6px 8px;line-height:1.35}
+.dd-more:hover{background:var(--blue-soft)}
+.dd-more .dd-more-caret{font-size:10.5px}
+.dd-small-list{border-top:1px dashed var(--line);margin-top:6px;padding-top:4px}
+.dd-item.dd-small .dd-item-main{color:var(--muted);font-weight:600}
+.dd-item.dd-small.on .dd-item-main{color:var(--blue)}
+.dd-foot{display:flex;align-items:center;gap:6px;padding:8px;border-top:1px solid var(--line);background:#f8fafc}
+.dd-foot-note{flex:1;min-width:0;font-size:11px;color:var(--muted);line-height:1.3}
+.dd-btn-sm{flex:none;min-height:40px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:12.5px;font-weight:700;cursor:pointer}
+.dd-btn-sm:hover{border-color:var(--blue-line)}
+.dd-apply{background:var(--blue);border-color:var(--blue);color:#fff}
+.dd-apply:hover{background:#1e40af;border-color:#1e40af}
 
 /* ---------- metric cards ---------- */
 .metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
@@ -109,7 +133,6 @@ button{font-family:inherit}
 .chip .tick{flex:none;width:15px;height:15px;border-radius:5px;border:1.5px solid #cbd5e1;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:900;line-height:1;color:transparent;transition:.15s}
 .chip:hover .tick{border-color:var(--blue2)}
 .chip.active .tick{background:var(--blue2);border-color:var(--blue2);color:#fff}
-#areaChips .chip.active{box-shadow:0 0 0 2px rgba(37,99,235,.14)}
 .chip.chip-new.active{background:var(--up-soft);border-color:#f87171;color:#b91c1c}
 .chip.chip-drop.active{background:var(--down-soft);border-color:var(--blue2);color:var(--down)}
 
@@ -231,6 +254,10 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .toolbar .sort-select{order:2;flex:1}
   .toolbar .btn-primary{order:3;flex:1}
   .btn,.sort-select,.search-box input{height:40px}
+  .dd-btn{height:40px;flex:0 1 auto;justify-content:space-between;min-width:0}
+  .dd-label{max-width:calc(100vw - 76px)}
+  .dd-panel{width:100%;max-width:360px}
+  .dd-foot-note{font-size:10.5px}
   /* 모바일 거래 이력 표: 면적·거래유형 열을 잴어 가로 스크롤 없이 표시 */
   canvas, svg{max-width:100%}
   table.deal-table{min-width:0;width:100%;font-size:11.5px}
@@ -267,7 +294,16 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       <p>국토교통부 실거래가 공개자료를 매일 정리해 신고가와 급락 거래를 한눈에 보여 드립니다. 단지를 누르면 5년 가격 추이와 자동 시장 코멘트가 열립니다.</p>
     </div>
 
-    <nav class="region-tabs" id="regionTabs" aria-label="지역 선택"></nav>
+    <div class="dd-row" id="ddRow" aria-label="지역·면적 필터">
+      <div class="dd" id="regionDd">
+        <button type="button" class="dd-btn" id="regionDdBtn" aria-haspopup="true" aria-expanded="false" aria-controls="regionDdPanel"><span class="dd-label" id="regionDdLabel">지역: 전체</span><span class="dd-caret" aria-hidden="true">▾</span></button>
+        <div class="dd-panel hidden" id="regionDdPanel" role="group" aria-label="지역 선택"></div>
+      </div>
+      <div class="dd" id="areaDd">
+        <button type="button" class="dd-btn" id="areaDdBtn" aria-haspopup="true" aria-expanded="false" aria-controls="areaDdPanel"><span class="dd-label" id="areaDdLabel">면적: 전체</span><span class="dd-caret" aria-hidden="true">▾</span></button>
+        <div class="dd-panel hidden" id="areaDdPanel" role="group" aria-label="전용면적 선택"></div>
+      </div>
+    </div>
 
     <div class="metric-grid" id="metricCards"></div>
 
@@ -286,7 +322,6 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       <button type="button" class="btn btn-primary" id="copyTodayBtn"><span class="b-ico" aria-hidden="true">⧉</span><span id="copyTodayLabel">단톡방 공유용 요약 복사</span></button>
     </div>
 
-    <div class="filter-row" id="areaChips" aria-label="전용면적 필터"></div>
     <div class="filter-row" id="badgeChips" aria-label="배지 필터"></div>
 
     <div class="list-head"><span>거래 목록 <b id="listCount">0</b>건</span><span id="listWindowNote"></span></div>
@@ -358,6 +393,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   ];
 
   var state = { regions: [], query: '', buckets: [], badge: 'all', sort: 'date' };
+  // 드롭다운 UI 상태(필터 값이 아닌 화면 상태)
+  var ui = { openDd: null, smallOpen: false, regionScroll: 0, areaScroll: 0 };
+  var AREA_PYEONG_MIN = 59; // 24평형 기준 전용면적(59㎡) 이상을 기본 표시
   var DATA = null, META = null, APTS = [], APT_BY_ID = {}, TODAY_DEALS = [];
   var cutWindow = '', cut3m = '', cut6m = '', cut5y = '';
   var currentAptId = null, currentAptBucket = null;
@@ -427,6 +465,23 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   }
   function regionsShort(regions) { return regions.length ? regions.map(shortRegion).join('·') : '전체'; }
   function regionsHash(regions) { return regions.length ? '#/?regions=' + regions.join(',') : '#/'; }
+  // 전용면적 → 평형 참고값 (전용 × 0.3025 × 1.33 ≈ 공급면적 평형)
+  // 59㎡≈24평, 74㎡≈30평, 84㎡≈34평, 101㎡≈41평
+  function pyeongOf(bucket) { return Math.round(bucket * 0.3025 * 1.33); }
+  function regionDdLabel(regions) {
+    if (!regions.length) return '지역: 전체';
+    var names = regions.map(regionLabel);
+    var txt = names.slice(0, 2).join('·');
+    if (names.length > 2) txt += ' 외 ' + (names.length - 2) + '개';
+    return '지역: ' + txt + ' (' + regions.length + ')';
+  }
+  function areaDdLabel(buckets) {
+    if (!buckets.length) return '면적: 전체';
+    var names = buckets.map(function (b) { return b + '㎡'; });
+    var txt = names.slice(0, 2).join('·');
+    if (names.length > 2) txt += ' 외 ' + (names.length - 2) + '개';
+    return '면적: ' + txt + ' (' + buckets.length + ')';
+  }
 
   // ---------- data prep ----------
   function prepare(data) {
@@ -779,32 +834,33 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var asOf = META.asOfDate;
     $('#asOfLabel').innerHTML = '기준일 <b>' + esc(dashDate(asOf)) + '</b>';
 
-    // region tabs
+    // 다시 그리기 전에 드롭다운 본문 스크롤 위치를 기억
+    var prevRBody = document.querySelector('#regionDdPanel .dd-body');
+    if (prevRBody) ui.regionScroll = prevRBody.scrollTop;
+    var prevABody = document.querySelector('#areaDdPanel .dd-body');
+    if (prevABody) ui.areaScroll = prevABody.scrollTop;
+
+    // region dropdown
     var counts = {};
     TODAY_DEALS.forEach(function (d) { counts[d.apt.region] = (counts[d.apt.region] || 0) + 1; });
-    var tabsHtml = '';
     var regs = META.regions && META.regions.length ? META.regions : REGION_FALLBACK;
     var allRegionsOn = state.regions.length === 0;
-    tabsHtml += '<button type="button" class="rtab' + (allRegionsOn ? ' active' : '') + '" data-region="all" aria-pressed="' + allRegionsOn + '" title="모든 지역 보기"><span class="tick" aria-hidden="true">✓</span>전체 <span class="n">' + TODAY_DEALS.length + '</span></button>';
+    var rBtn = $('#regionDdBtn');
+    rBtn.classList.toggle('has-sel', !allRegionsOn);
+    rBtn.setAttribute('aria-expanded', ui.openDd === 'region' ? 'true' : 'false');
+    $('#regionDdLabel').textContent = regionDdLabel(state.regions);
+    var rPanel = $('#regionDdPanel');
+    rPanel.classList.toggle('hidden', ui.openDd !== 'region');
+    var rHtml = '<div class="dd-body">';
+    rHtml += '<label class="dd-item dd-all' + (allRegionsOn ? ' on' : '') + '"><input type="checkbox" data-region="all"' + (allRegionsOn ? ' checked' : '') + '><span class="dd-item-main">전체</span><span class="dd-item-n">' + TODAY_DEALS.length + '</span></label>';
     regs.forEach(function (r) {
       var on = state.regions.indexOf(r.code) >= 0;
-      tabsHtml += '<button type="button" class="rtab' + (on ? ' active' : '') + '" data-region="' + esc(r.code) + '" aria-pressed="' + on + '" title="' + esc(r.name) + ' 선택/해제"><span class="tick" aria-hidden="true">✓</span>' + esc(r.name) + ' <span class="n">' + (counts[r.code] || 0) + '</span></button>';
+      rHtml += '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-region="' + esc(r.code) + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + esc(r.name) + '</span><span class="dd-item-n">' + (counts[r.code] || 0) + '</span></label>';
     });
-    $('#regionTabs').innerHTML = tabsHtml;
-    Array.prototype.forEach.call(document.querySelectorAll('#regionTabs .rtab'), function (btn) {
-      btn.addEventListener('click', function () {
-        var code = btn.getAttribute('data-region');
-        if (code === 'all') {
-          state.regions = [];
-        } else if (state.regions.indexOf(code) >= 0) {
-          state.regions = state.regions.filter(function (c) { return c !== code; });
-        } else {
-          state.regions = normalizeRegions(state.regions.concat([code]));
-        }
-        if (history.replaceState) history.replaceState(null, '', regionsHash(state.regions));
-        renderToday();
-      });
-    });
+    rHtml += '</div>' +
+      '<div class="dd-foot"><span class="dd-foot-note">체크하면 바로 적용됩니다</span><button type="button" class="dd-btn-sm" data-dd-close="region">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="region">적용</button></div>';
+    rPanel.innerHTML = rHtml;
+    if (ui.openDd === 'region') { var rBody = rPanel.querySelector('.dd-body'); if (rBody) rBody.scrollTop = ui.regionScroll; }
 
     var regionDeals = todayDealsFor(state.regions);
     var nhN = regionDeals.filter(function (d) { return d.isNewHigh; }).length;
@@ -821,7 +877,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     $('#copyTodayLabel').textContent = (state.regions.length ? regionsShort(state.regions) + ' 오늘의 요약' : '오늘의 전체 요약') + ' 복사';
 
-    // area chips
+    // area dropdown (59㎡=24평형 이상을 기본 표시, 59㎡ 미만은 접어 두고 펼치기)
     var bucketCounts = {};
     regionDeals.forEach(function (d) { bucketCounts[d.bucket] = (bucketCounts[d.bucket] || 0) + 1; });
     var bucketKeys = Object.keys(bucketCounts).map(Number).sort(function (a, b) { return a - b; });
@@ -829,28 +885,34 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     state.buckets = state.buckets.filter(function (b) { return !!bucketCounts[b]; });
     if (bucketKeys.length && state.buckets.length === bucketKeys.length) state.buckets = [];
     var bucketAllOn = state.buckets.length === 0;
-    var aHtml = '<span class="filter-label">면적</span>';
-    aHtml += '<button type="button" class="chip' + (bucketAllOn ? ' active' : '') + '" data-bucket="all" aria-pressed="' + bucketAllOn + '" title="모든 면적 보기"><span class="tick" aria-hidden="true">✓</span>전체 <small>' + regionDeals.length + '</small></button>';
-    bucketKeys.forEach(function (b) {
+    var bigKeys = bucketKeys.filter(function (b) { return b >= AREA_PYEONG_MIN; });
+    var smallKeys = bucketKeys.filter(function (b) { return b < AREA_PYEONG_MIN; });
+    var aBtn = $('#areaDdBtn');
+    aBtn.classList.toggle('has-sel', !bucketAllOn);
+    aBtn.setAttribute('aria-expanded', ui.openDd === 'area' ? 'true' : 'false');
+    $('#areaDdLabel').textContent = areaDdLabel(state.buckets);
+    var aPanel = $('#areaDdPanel');
+    aPanel.classList.toggle('hidden', ui.openDd !== 'area');
+    function areaItemHtml(b) {
       var on = state.buckets.indexOf(b) >= 0;
-      aHtml += '<button type="button" class="chip' + (on ? ' active' : '') + '" data-bucket="' + b + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">✓</span>' + b + '㎡ <small>' + bucketCounts[b] + '</small></button>';
-    });
-    $('#areaChips').innerHTML = aHtml;
-    Array.prototype.forEach.call(document.querySelectorAll('#areaChips .chip'), function (chip) {
-      chip.addEventListener('click', function () {
-        var v = chip.getAttribute('data-bucket');
-        if (v === 'all') {
-          state.buckets = [];
-        } else {
-          var b = Number(v), i = state.buckets.indexOf(b);
-          if (i >= 0) state.buckets.splice(i, 1);
-          else state.buckets.push(b);
-          state.buckets.sort(function (x, y) { return x - y; });
-          if (state.buckets.length === bucketKeys.length) state.buckets = [];
-        }
-        renderToday();
-      });
-    });
+      return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-bucket="' + b + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + b + '㎡ <small>(약 ' + pyeongOf(b) + '평)</small></span><span class="dd-item-n">' + bucketCounts[b] + '</span></label>';
+    }
+    var aHtml = '<div class="dd-body">';
+    aHtml += '<label class="dd-item dd-all' + (bucketAllOn ? ' on' : '') + '"><input type="checkbox" data-bucket="all"' + (bucketAllOn ? ' checked' : '') + '><span class="dd-item-main">전체 면적</span><span class="dd-item-n">' + regionDeals.length + '</span></label>';
+    bigKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
+    if (smallKeys.length) {
+      aHtml += '<button type="button" class="dd-more" id="areaSmallToggle" aria-expanded="' + (ui.smallOpen ? 'true' : 'false') + '" aria-controls="areaSmallList">' +
+        (ui.smallOpen ? '소형 평수 접기' : '소형 평수 더보기') + ' (24평 미만 · 59㎡ 미만, ' + smallKeys.length + '개) <span class="dd-more-caret" aria-hidden="true">' + (ui.smallOpen ? '▴' : '▾') + '</span></button>';
+      if (ui.smallOpen) {
+        aHtml += '<div class="dd-small-list" id="areaSmallList">';
+        smallKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
+        aHtml += '</div>';
+      }
+    }
+    aHtml += '</div>' +
+      '<div class="dd-foot"><span class="dd-foot-note">24평형(59㎡) 이상 표시 · 체크하면 바로 적용</span><button type="button" class="dd-btn-sm" data-dd-close="area">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="area">적용</button></div>';
+    aPanel.innerHTML = aHtml;
+    if (ui.openDd === 'area') { var aBody = aPanel.querySelector('.dd-body'); if (aBody) aBody.scrollTop = ui.areaScroll; }
 
     // badge chips
     var bHtml = '<span class="filter-label">배지</span>';
@@ -1175,6 +1237,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
   function route() {
     if (!DATA) return;
+    ui.openDd = null;
     var r = parseHash();
     if (r.view === 'apt') {
       $('#viewToday').hidden = true;
@@ -1289,6 +1352,79 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         }
       }
     }, 180);
+  });
+
+  // ---------- dropdown filter events ----------
+  function toggleDd(which) {
+    if (ui.openDd === which) {
+      ui.openDd = null;
+    } else {
+      ui.openDd = which;
+      if (which === 'area') {
+        // 59㎡ 미만(24평 미만) 소형 평수가 이미 선택돼 있으면 소형 섹션을 펼쳐서 연다
+        ui.smallOpen = state.buckets.some(function (b) { return b < AREA_PYEONG_MIN; });
+        ui.areaScroll = 0;
+      } else {
+        ui.regionScroll = 0;
+      }
+    }
+    renderToday();
+  }
+  $('#regionDdBtn').addEventListener('click', function () { toggleDd('region'); });
+  $('#areaDdBtn').addEventListener('click', function () { toggleDd('area'); });
+
+  $('#regionDdPanel').addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.type !== 'checkbox') return;
+    var code = t.getAttribute('data-region');
+    if (code === 'all') {
+      state.regions = [];
+    } else if (t.checked) {
+      state.regions = normalizeRegions(state.regions.concat([code]));
+    } else {
+      state.regions = normalizeRegions(state.regions.filter(function (c) { return c !== code; }));
+    }
+    if (history.replaceState) history.replaceState(null, '', regionsHash(state.regions));
+    renderToday();
+  });
+  $('#regionDdPanel').addEventListener('click', function (e) {
+    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(); }
+  });
+
+  $('#areaDdPanel').addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.type !== 'checkbox') return;
+    var v = t.getAttribute('data-bucket');
+    if (v === 'all') {
+      state.buckets = [];
+    } else {
+      var b = Number(v), i = state.buckets.indexOf(b);
+      if (t.checked) { if (i < 0) state.buckets.push(b); }
+      else if (i >= 0) state.buckets.splice(i, 1);
+      state.buckets.sort(function (x, y) { return x - y; });
+    }
+    renderToday();
+  });
+  $('#areaDdPanel').addEventListener('click', function (e) {
+    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(); return; }
+    if (e.target.closest('#areaSmallToggle')) { ui.smallOpen = !ui.smallOpen; renderToday(); }
+  });
+
+  // 드롭다운 바깥 클릭 또는 Esc 로 닫기
+  // (패널 안 클릭은 패널 재렌더로 target이 DOM에서 떨어질 수 있어 composedPath로 판별)
+  document.addEventListener('click', function (e) {
+    if (!ui.openDd) return;
+    var path = e.composedPath ? e.composedPath() : [];
+    for (var i = 0; i < path.length; i++) {
+      var el = path[i];
+      if (el && el.id && (el.id === 'regionDd' || el.id === 'areaDd')) return;
+    }
+    if (!e.composedPath && e.target && e.target.closest && (e.target.closest('#regionDd') || e.target.closest('#areaDd'))) return;
+    ui.openDd = null;
+    renderToday();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && ui.openDd) { ui.openDd = null; renderToday(); }
   });
 
   boot();
