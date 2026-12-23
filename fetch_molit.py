@@ -13,7 +13,9 @@
 
 사용 예:
   export MOLIT_API_KEY="발급받은_서비스키"
-  python3 fetch_molit.py                       # 6개 지역 × 최근 60개월 → data.json
+  python3 fetch_molit.py                       # 10개 지역 × 최근 60개월 → data.json
+  python3 fetch_molit.py --months 3 --num-rows 1000 --regions 11710,11740,11680,11650,11200,11215 --out part_seoul.json
+                                               # 10개 지역 3개월은 약 4분 걸려 셀 300초 제한에 가까우므로 서울/경기 배치로 나눠 수집 후 합칠 수 있음
   python3 fetch_molit.py --months 12           # 최근 12개월만
   python3 fetch_molit.py --out ../data.json    # 출력 경로 지정
   python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트 자체 점검
@@ -58,6 +60,14 @@ REGIONS = [
      "lawdCodes": ["11710"], "districts": {}},
     {"code": "11740", "name": "강동구", "short": "강동", "city": "서울",
      "lawdCodes": ["11740"], "districts": {}},
+    {"code": "11680", "name": "강남구", "short": "강남", "city": "서울",
+     "lawdCodes": ["11680"], "districts": {}},
+    {"code": "11650", "name": "서초구", "short": "서초", "city": "서울",
+     "lawdCodes": ["11650"], "districts": {}},
+    {"code": "11200", "name": "성동구", "short": "성동", "city": "서울",
+     "lawdCodes": ["11200"], "districts": {}},
+    {"code": "11215", "name": "광진구", "short": "광진", "city": "서울",
+     "lawdCodes": ["11215"], "districts": {}},
     {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기",
      "lawdCodes": ["41117"], "districts": {}},
     {"code": "41130", "name": "성남시", "short": "성남", "city": "경기",
