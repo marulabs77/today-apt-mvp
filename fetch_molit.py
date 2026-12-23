@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-국토교통부 아파트 매매 실거래가 상세 자료(공공데이터포털) 수집 → real-estate-mvp용 JSON
+국토교통부 아파트 매매 실거래가 상세 자료 + 전월세 실거래가(전세) 수집 → real-estate-mvp용 JSON
 
-- API: 국토교통부_아파트 매매 실거래가 상세 자료
+- API 1: 국토교통부_아파트 매매 실거래가 상세 자료
   https://www.data.go.kr/data/15126468/openapi.do  (개발계정 자동승인, 일 10,000건 무료)
   GET https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev
       ?serviceKey=...&LAWD_CD=11710&DEAL_YMD=202612&pageNo=1&numOfRows=100
+- API 2: 국토교통부_아파트 전월세 실거래가 자료 (같은 MOLIT_API_KEY 사용)
+  GET https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent
+      ?serviceKey=...&LAWD_CD=11710&DEAL_YMD=202612&pageNo=1&numOfRows=100
+  → monthlyRent가 0/빈 값인 순수 전세만 골라 매매 거래·평형에 매칭하고 전세가율을 계산한다.
 
 사용 예:
   export MOLIT_API_KEY="발급받은_서비스키"
@@ -37,6 +41,12 @@ from pathlib import Path
 API_URL = (
     "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
 )
+RENT_API_URL = (
+    "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
+)
+# 전세-매매 전용면적 매칭 허용 오차(㎡). 전월세 API의 excluUseAr는 정수로 반올림되는 경우가 있어
+# 매매 상세 자료(소수 둘째 자리까지)와 정확히 일치하지 않는다.
+AREA_MATCH_TOL = 2.0
 KST = timezone(timedelta(hours=9))
 
 # 대상 지역
@@ -205,6 +215,26 @@ def normalize_item(raw: dict) -> dict | None:
     }
 
 
+def normalize_rent_item(raw: dict) -> dict | None:
+    """전월세 API item(dict) → 내부 전세 거래 dict. 순수 전세(monthlyRent 0/빈 값)만 반환, 월세·반전세는 None."""
+    y = _to_int(raw.get("dealYear"))
+    m = _to_int(raw.get("dealMonth"))
+    d = _to_int(raw.get("dealDay"))
+    deposit = _to_int(raw.get("deposit"), default=0)
+    monthly = _to_int(raw.get("monthlyRent"), default=0)
+    area = _to_float(raw.get("excluUseAr"), default=0.0)
+    if not (y and m and d) or deposit <= 0 or area <= 0:
+        return None
+    if monthly > 0:
+        return None  # 반전세·월세 제외
+    return {
+        "date": f"{y:04d}-{m:02d}-{d:02d}",
+        "deposit": deposit,               # 보증금(전세금) 만원
+        "area": round(area, 2),           # 전용면적 ㎡
+        "floor": _to_int(raw.get("floor")),
+    }
+
+
 def fetch_month(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
                 num_rows: int = 100, max_pages: int = 30):
     """한 지역·한 계약월의 모든 페이지를 수집 → (원본 item(dict) 리스트, 요청 페이지 수)."""
@@ -223,6 +253,148 @@ def fetch_month(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
             break
         page += 1
     return all_items, page
+
+
+# --------------------------------------------------------------------------- #
+# 전세(전월세 실거래) 수집·매칭
+# --------------------------------------------------------------------------- #
+def collect_rent(apartments: dict[str, dict], regions: list[dict], months: list[str],
+                 base_url: str, service_key: str, num_rows: int, max_pages: int,
+                 delay: float, verbose: bool = False):
+    """매매 실거래로 모은 단지(apartments)에 전월세 API의 순수 전세 거래를 매칭해 모은다."""
+    by_seq: dict[str, str] = {}
+    by_name: dict[tuple, str] = {}
+    for aid, apt in apartments.items():
+        if apt.get("aptSeq"):
+            by_seq[apt["aptSeq"]] = aid
+        by_name[(apt.get("lawdCode", ""), apt.get("dong", ""), apt.get("name", ""))] = aid
+
+    stats = {"requests": 0, "total": 0, "jeonse": 0, "monthlyExcluded": 0,
+             "invalidSkipped": 0, "duplicates": 0, "unmatched": 0, "warnings": []}
+    seen: set[tuple] = set()
+    per_apt: dict[str, list[dict]] = {}
+
+    for region in regions:
+        code = region["code"]
+        region_jeonse = 0
+        for lawd_cd in region_lawd_codes(region):
+            for ymd in months:
+                try:
+                    raw_items, pages = fetch_month(base_url, service_key, lawd_cd, ymd, num_rows, max_pages)
+                    stats["requests"] += pages
+                except ApiError as e:
+                    stats["warnings"].append(f"rent {lawd_cd}/{ymd}: {e}")
+                    print(f"  ! rent {lawd_cd}/{ymd} 실패: {e}", file=sys.stderr)
+                    continue
+                if verbose:
+                    print(f"  · rent {lawd_cd}/{ymd}: {len(raw_items)}건")
+                for raw in raw_items:
+                    stats["total"] += 1
+                    monthly = _to_int(raw.get("monthlyRent"), default=0)
+                    rent = normalize_rent_item(raw)
+                    if rent is None:
+                        if monthly > 0:
+                            stats["monthlyExcluded"] += 1
+                        else:
+                            stats["invalidSkipped"] += 1
+                        continue
+                    apt_seq = (raw.get("aptSeq") or "").strip()
+                    name = (raw.get("aptNm") or "").strip()
+                    dong = (raw.get("umdNm") or "").strip()
+                    sgg = (raw.get("sggCd") or lawd_cd).strip()
+                    aid = by_seq.get(apt_seq) if apt_seq else None
+                    if aid is None:
+                        aid = by_name.get((sgg, dong, name)) or by_name.get((lawd_cd, dong, name))
+                    if aid is None:
+                        stats["unmatched"] += 1
+                        continue
+                    key = (aid, rent["date"], rent["deposit"], rent["area"], rent["floor"])
+                    if key in seen:
+                        stats["duplicates"] += 1
+                        continue
+                    seen.add(key)
+                    per_apt.setdefault(aid, []).append(rent)
+                    stats["jeonse"] += 1
+                    region_jeonse += 1
+                if delay:
+                    time.sleep(delay)
+        print(f"[{code} {region['name']}] 전세(순수 전세) {region_jeonse}건 수집")
+    return per_apt, stats
+
+
+def _mode_area(deals: list[dict]) -> float:
+    """평형 버킷 안에서 가장 많이 거래된 전용면적(표본 전용면적)."""
+    counts: dict[float, int] = {}
+    for d in deals:
+        counts[d["area"]] = counts.get(d["area"], 0) + 1
+    return sorted(counts.items(), key=lambda kv: (-kv[1], -kv[0]))[0][0]
+
+
+def attach_jeonse_to_apt(apt: dict, jeonse: list[dict], stats: dict) -> None:
+    """단지 하나에 순수 전세 목록을 붙여 거래별 전세가율과 평형별 전세 요약을 계산한다.
+
+    - 매칭 규칙: 같은 단지 안에서 |전세 전용면적 - 매매 전용면적| <= AREA_MATCH_TOL
+    - 전세 평균가(jeonseAvg)·건수(jeonseCount)·최근 전세가(jeonseLatest)·최근 계약일(jeonseDate)
+    - 전세가율 = round(jeonseAvg / 매매가 * 100, 1)
+    - 전세 거래가 없는 거래·평형은 전세가율을 넣지 않는다(0%로 쓰지 않음).
+    """
+    deals = apt.get("deals") or []
+    jl = sorted(jeonse or [], key=lambda j: (j["date"], j["deposit"]))
+    stats["dealsTotal"] += len(deals)
+    if not jl:
+        return
+    stats["apartmentsWithJeonse"] += 1
+
+    for d in deals:
+        matched = [j for j in jl if abs(j["area"] - d["area"]) <= AREA_MATCH_TOL]
+        if not matched:
+            continue
+        avg = sum(j["deposit"] for j in matched) / len(matched)
+        latest = max(matched, key=lambda j: (j["date"], j["deposit"]))
+        d["jeonseAvg"] = int(round(avg))
+        d["jeonseCount"] = len(matched)
+        d["jeonseLatest"] = latest["deposit"]
+        d["jeonseDate"] = latest["date"]
+        d["jeonseRate"] = round(avg / d["price"] * 100, 1)
+        stats["dealsMatched"] += 1
+        stats["rateSum"] += d["jeonseRate"]
+
+    by_bucket: dict[int, list[dict]] = {}
+    for d in deals:
+        by_bucket.setdefault(area_bucket(d["area"]), []).append(d)
+    summary: dict[str, dict] = {}
+    for b in sorted(by_bucket):
+        lst = by_bucket[b]
+        ref = _mode_area(lst)
+        trade_avg = sum(d["price"] for d in lst) / len(lst)
+        entry = {
+            "bucket": b,
+            "refArea": ref,
+            "tradeAvg": int(round(trade_avg)),
+            "tradeCount": len(lst),
+        }
+        stats["bucketsTotal"] += 1
+        matched = [j for j in jl if abs(j["area"] - ref) <= AREA_MATCH_TOL]
+        if matched:
+            avg = sum(j["deposit"] for j in matched) / len(matched)
+            latest = max(matched, key=lambda j: (j["date"], j["deposit"]))
+            entry.update({
+                "jeonseAvg": int(round(avg)),
+                "jeonseCount": len(matched),
+                "jeonseLatest": latest["deposit"],
+                "jeonseDate": latest["date"],
+                "rate": round(avg / trade_avg * 100, 1),
+            })
+            stats["bucketsMatched"] += 1
+        summary[str(b)] = entry
+    apt["jeonseByBucket"] = summary
+    # 단지 대표 전세가율: 거래가 가장 많은 평형 중 전세 매칭이 되는 평형 기준
+    for b in sorted(by_bucket, key=lambda x: (-len(by_bucket[x]), x)):
+        e = summary[str(b)]
+        if "rate" in e:
+            apt["jeonseRate"] = e["rate"]
+            apt["jeonseRateBucket"] = b
+            break
 
 
 # --------------------------------------------------------------------------- #
@@ -483,9 +655,16 @@ def collect(regions: list[dict], months: list[str], base_url: str, service_key: 
 
 def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
                   months: list[str], warnings: list[str], requests: int,
-                  canceled_skipped: int, base_url: str) -> dict:
+                  canceled_skipped: int, base_url: str,
+                  rent_by_apt: dict[str, list[dict]] | None = None,
+                  rent_stats: dict | None = None,
+                  rent_base_url: str = RENT_API_URL) -> dict:
     cutoff = _shift_date(as_of, 365 * HISTORY_YEARS + 1)
     reg_order = {r["code"]: i for i, r in enumerate(REGIONS)}
+    rent_by_apt = rent_by_apt or {}
+    rent_stats = rent_stats or {}
+    jstats = {"apartmentsWithJeonse": 0, "dealsTotal": 0, "dealsMatched": 0,
+              "bucketsTotal": 0, "bucketsMatched": 0, "rateSum": 0.0}
     out_apts = []
     for apt in apartments.values():
         deals = sorted((d for d in apt["deals"] if d["date"] >= cutoff),
@@ -494,16 +673,29 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
             continue
         apt2 = dict(apt)
         apt2["deals"] = deals
+        attach_jeonse_to_apt(apt2, rent_by_apt.get(apt["id"], []), jstats)
         apt2["commentary"] = build_commentary(apt2, as_of)
         out_apts.append(apt2)
     out_apts.sort(key=lambda a: (reg_order.get(a["region"], 99), -len(a["deals"]), a["name"]))
 
+    deals_matched = jstats["dealsMatched"]
+    jeonse_summary = {
+        "areaMatchTolerance": AREA_MATCH_TOL,
+        "jeonseCollected": rent_stats.get("jeonse", 0),
+        "apartmentsWithJeonse": jstats["apartmentsWithJeonse"],
+        "dealsTotal": jstats["dealsTotal"],
+        "dealsMatched": deals_matched,
+        "dealMatchRate": round(deals_matched / jstats["dealsTotal"] * 100, 1) if jstats["dealsTotal"] else None,
+        "avgRate": round(jstats["rateSum"] / deals_matched, 1) if deals_matched else None,
+        "bucketsTotal": jstats["bucketsTotal"],
+        "bucketsMatched": jstats["bucketsMatched"],
+    }
     now_kst = datetime.now(KST).replace(microsecond=0).isoformat()
     meta = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "source": "molit",
-        "sourceLabel": "공공데이터포털 국토교통부 아파트 매매 실거래가",
-        "notice": "공공데이터포털 국토교통부 아파트 매매 실거래가 공개자료 (매일 수집 시 자동 반영)",
+        "sourceLabel": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가",
+        "notice": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가 공개자료 (매일 수집 시 자동 반영)",
         "asOfDate": as_of.isoformat(),
         "generatedAt": now_kst,
         "recentWindowDays": RECENT_WINDOW_DAYS,
@@ -514,10 +706,18 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
         "monthsRange": [months[0], months[-1]] if months else [],
         "api": {"endpoint": base_url, "requests": requests,
                 "canceledSkipped": canceled_skipped},
-        "warnings": warnings[:50],
+        "rent": {"endpoint": rent_base_url, "requests": rent_stats.get("requests", 0),
+                 "totalItems": rent_stats.get("total", 0),
+                 "jeonse": rent_stats.get("jeonse", 0),
+                 "monthlyExcluded": rent_stats.get("monthlyExcluded", 0),
+                 "unmatched": rent_stats.get("unmatched", 0),
+                 "duplicates": rent_stats.get("duplicates", 0)},
+        "jeonse": jeonse_summary,
+        "warnings": (warnings + list(rent_stats.get("warnings", [])))[:50],
         "disclaimer": (
             "이 자료는 국토교통부 실거래가 공개자료(공공데이터포털)를 바탕으로 자동 정리한 것입니다. "
-            "계약일 기준이며 신고 지연·정정·해제에 따라 실제와 다를 수 있습니다. "
+            "매매·전월세(순수 전세) 실거래를 포함하며 계약일 기준이고 신고 지연·정정·해제에 따라 실제와 다를 수 있습니다. "
+            "전세가율은 최근 3개월 순수 전세(월세 0원) 평균가를 같은 단지·유사 전용면적 매매가와 비교한 참고 수치입니다. "
             "중요한 판단 전에는 국토교통부 실거래가 공개시스템(rt.molit.go.kr)에서 확인하세요."
         ),
     }
@@ -599,6 +799,38 @@ def run_self_test() -> int:
     assert a["commentary"] and a["commentary"]["area"] == 84
     assert len(a["commentary"]["paragraphs"]) == 4
     assert "27억 9,000만 원" in a["commentary"]["paragraphs"][0]
+
+    # 전월세(순수 전세만) 파서·매칭·전세가율 점검
+    rent_xml = """<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
+  <body>
+    <items>
+      <item><aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><dealYear>2026</dealYear><dealMonth>12</dealMonth><dealDay>3</dealDay><deposit>150,000</deposit><monthlyRent>0</monthlyRent><excluUseAr>84.97</excluUseAr><floor>10</floor><umdNm>가락동</umdNm><sggCd>11710</sggCd></item>
+      <item><aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>20</dealDay><deposit>145,000</deposit><monthlyRent>0</monthlyRent><excluUseAr>84</excluUseAr><floor>4</floor><umdNm>가락동</umdNm><sggCd>11710</sggCd></item>
+      <item><aptNm>헬리오시티</aptNm><aptSeq>11710-1234</aptSeq><dealYear>2026</dealYear><dealMonth>11</dealMonth><dealDay>21</dealDay><deposit>50,000</deposit><monthlyRent>80</monthlyRent><excluUseAr>84.97</excluUseAr><floor>7</floor><umdNm>가락동</umdNm><sggCd>11710</sggCd></item>
+    </items>
+    <numOfRows>100</numOfRows><pageNo>1</pageNo><totalCount>3</totalCount>
+  </body>
+</response>""".encode("utf-8")
+    rc, rmsg, ritems, rtotal = parse_response(rent_xml)
+    assert rc == "000" and rtotal == 3 and len(ritems) == 3
+    jeonse = [j for j in (normalize_rent_item(r) for r in ritems) if j]
+    assert len(jeonse) == 2, jeonse  # 월세(monthlyRent 80) 1건 제외
+    assert {j["deposit"] for j in jeonse} == {150000, 145000}
+    ds2 = build_dataset(apts, date(2026, 12, 22), REGIONS, ["202612"], [], 1, canceled, "self-test",
+                        rent_by_apt={"11710-1234": jeonse}, rent_stats={"jeonse": 2})
+    a2 = ds2["apartments"][0]
+    d84 = [d for d in a2["deals"] if area_bucket(d["area"]) == 84]
+    d59 = [d for d in a2["deals"] if area_bucket(d["area"]) == 59]
+    assert all(d["jeonseCount"] == 2 and d["jeonseAvg"] == 147500 for d in d84)
+    assert d84[-1]["jeonseLatest"] == 150000 and d84[-1]["jeonseDate"] == "2026-12-03"
+    assert d84[-1]["jeonseRate"] == round(147500 / d84[-1]["price"] * 100, 1)
+    assert "jeonseRate" not in d59[0]  # 전세 거래 없는 평형은 전세가율을 넣지 않는다
+    assert a2["jeonseRateBucket"] == 84 and a2["jeonseByBucket"]["84"]["jeonseAvg"] == 147500
+    assert "rate" not in a2["jeonseByBucket"]["59"]
+    assert ds2["meta"]["jeonse"]["dealsMatched"] == 2 and ds2["meta"]["jeonse"]["dealsTotal"] == 3
+    print("  - 전세: 순수 전세 2건(월세 1건 제외) · 84㎡ 평균 14억 7,500만 · 전세가율", a2["jeonseRate"], "%")
     # 금액 포맷터 확인
     assert won(279000) == "27억 9,000만 원" and won(9500) == "9,500만 원" and won(30000) == "3억 원"
     assert area_bucket(84.97) == 84 and area_bucket(59.97) == 59
@@ -627,7 +859,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--delay", type=float, default=0.12, help="요청 간 대기(초)")
     parser.add_argument("--num-rows", type=int, default=100, help="페이지당 건수")
     parser.add_argument("--max-pages", type=int, default=30, help="월별 최대 페이지")
-    parser.add_argument("--base-url", default=API_URL, help="API 엔드포인트 (테스트용)")
+    parser.add_argument("--base-url", default=API_URL, help="매매 API 엔드포인트 (테스트용)")
+    parser.add_argument("--rent-base-url", default=RENT_API_URL, help="전월세 API 엔드포인트")
+    parser.add_argument("--no-rent", action="store_true", help="전월세(전세) 수집 생략")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--self-test", action="store_true", help="API 키 없이 파서·코멘트 자체 점검")
     args = parser.parse_args(argv)
@@ -678,9 +912,18 @@ def main(argv: list[str] | None = None) -> int:
 
     collected = collect(regions, months, args.base_url, service_key,
                         args.num_rows, args.max_pages, args.delay, args.verbose)
+    rent_by_apt: dict[str, list[dict]] = {}
+    rent_stats: dict = {}
+    if not args.no_rent:
+        print("MOLIT 전월세 실거래 수집 시작(순수 전세만 매칭)")
+        rent_by_apt, rent_stats = collect_rent(
+            collected["apartments"], regions, months, args.rent_base_url, service_key,
+            args.num_rows, args.max_pages, args.delay, args.verbose)
     dataset = build_dataset(collected["apartments"], as_of, regions, months,
                             collected["warnings"], collected["requests"],
-                            collected["canceled_skipped"], args.base_url)
+                            collected["canceled_skipped"], args.base_url,
+                            rent_by_apt=rent_by_apt, rent_stats=rent_stats,
+                            rent_base_url=args.rent_base_url)
 
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -690,7 +933,10 @@ def main(argv: list[str] | None = None) -> int:
     n_deals = sum(len(a["deals"]) for a in dataset["apartments"])
     n_comment = sum(1 for a in dataset["apartments"] if a.get("commentary"))
     print(f"완료: 단지 {len(dataset['apartments'])}개 · 거래 {n_deals:,}건 · 코멘트 {n_comment}개 · "
-          f"해제 제외 {collected['canceled_skipped']}건 · 경고 {len(collected['warnings'])}건")
+          f"해제 제외 {collected['canceled_skipped']}건 · 경고 {len(collected['warnings']) + len(rent_stats.get('warnings', []))}건")
+    j = dataset["meta"].get("jeonse") or {}
+    print(f"전세: 수집 {j.get('jeonseCollected', 0):,}건 · 전세가율 매칭 거래 {j.get('dealsMatched', 0):,}/{j.get('dealsTotal', 0):,}건 "
+          f"({j.get('dealMatchRate')}%) · 평균 전세가율 {j.get('avgRate')}% · 평형 매칭 {j.get('bucketsMatched', 0)}/{j.get('bucketsTotal', 0)}")
     print(f"저장: {out_path}")
     print("이제 같은 폴더에서 `python3 -m http.server 8000` 후 index.html을 열면 실데이터가 반영됩니다.")
     return 0
