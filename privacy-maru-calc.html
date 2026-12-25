@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MARU CALC(마루 계산기) 개인정보처리방침</title>
+  <meta name="description" content="MARU CALC(마루 계산기) Android 앱의 개인정보처리방침: 개인정보를 수집하지 않으며, 계산 입력값은 기기 안에만 저장됩니다.">
+  <link rel="canonical" href="https://marulabs77.github.io/today-apt-mvp/privacy-maru-calc.html">
+  <style>
+    :root {
+      --bg: #FFF8F0;
+      --surface: #FFFFFF;
+      --line: #F0E4D6;
+      --ink: #3B3631;
+      --ink-soft: #7B7268;
+      --primary: #3E8E7E;
+      --primary-deep: #2C6B5F;
+      --mint: #E7F5EF;
+      --peach: #FFF1E3;
+      --apricot: #D97845;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "Nanum Gothic", system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      word-break: keep-all;
+    }
+    header {
+      background: linear-gradient(135deg, var(--mint) 0%, var(--peach) 100%);
+      padding: 36px 20px 28px;
+      border-bottom: 1px solid var(--line);
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .badge {
+      display: inline-block;
+      background: var(--surface);
+      color: var(--primary-deep);
+      border: 1px solid #CDEBE1;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+    h1 { font-size: 26px; line-height: 1.35; margin: 14px 0 6px; letter-spacing: -.4px; }
+    .meta { color: var(--ink-soft); font-size: 14px; margin: 0; }
+    main { padding: 20px 20px 48px; }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 20px 22px;
+      margin-top: 14px;
+    }
+    h2 { font-size: 18px; margin: 0 0 10px; color: var(--primary-deep); letter-spacing: -.2px; }
+    p { margin: 8px 0; }
+    ul { margin: 8px 0; padding-left: 20px; }
+    li { margin: 5px 0; }
+    strong { font-weight: 800; }
+    a { color: var(--primary-deep); text-underline-offset: 2px; }
+    .note {
+      background: var(--peach);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: var(--ink);
+      margin-top: 10px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { width: 34%; font-weight: 800; color: var(--ink); background: #FFFAF4; }
+    tr:last-child td, tr:last-child th { border-bottom: 0; }
+    footer { color: var(--ink-soft); font-size: 13px; text-align: center; padding: 0 20px 40px; }
+    @media (max-width: 480px) {
+      h1 { font-size: 22px; }
+      section { padding: 16px; border-radius: 18px; }
+      th { width: 40%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <span class="badge">MARU LAB · MARU CALC</span>
+      <h1>MARU CALC(마루 계산기) 개인정보처리방침</h1>
+      <p class="meta">시행일: 2026년 12월 25일 · 대상 앱: MARU CALC(마루 계산기) Android · 패키지 <code>com.marulab.marucalc</code></p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section>
+      <p>MARU LAB(이하 "개발자")은 MARU CALC 앱(이하 "앱")을 이용하는 분들의 개인정보를 소중히 여기며, 아래와 같이 개인정보 처리 방침을 안내합니다.</p>
+    </section>
+
+    <section>
+      <h2>1. 수집하지 않는 개인정보</h2>
+      <p>앱은 <strong>회원가입이나 로그인이 없으며, 개인정보를 수집·전송·판매·공유하지 않습니다.</strong></p>
+      <ul>
+        <li>이름, 전화번호, 이메일, 주소, 연락처, 위치, 사진, 파일, 기기 식별자, 광고 ID를 수집하지 않습니다.</li>
+        <li>광고 SDK, 분석(애널리틱스) SDK, 추적 도구를 포함하지 않습니다.</li>
+        <li>개발자가 운영하는 서버가 없으며, 앱이 입력값을 개발자에게 전송하는 일은 없습니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. 기기 안에만 저장되는 정보</h2>
+      <p>계산 편의를 위해 사용자가 입력하거나 선택한 아래 정보는 <strong>기기 내부 저장소</strong>(Android <code>SharedPreferences</code>)에만 저장됩니다. 이 정보는 기기 밖으로 나가지 않으며 개발자나 다른 앱이 볼 수 없습니다.</p>
+      <ul>
+        <li>SMART HOME: 매도가·대출·현금 등 사용자가 입력한 계산 가정, 상환 방식, 취득세·중개보수 계산 모드, 주택 유형, 전용면적 구분, 금리 스트레스 설정, 추천 단지 필터(지역·면적대·정렬)</li>
+        <li>SMART MARGIN: 사용자가 입력한 판매가·원가 등 계산 입력값</li>
+        <li>SMART INVEST: 사용자가 입력한 투자 입력값</li>
+      </ul>
+      <p>기기에 저장된 정보는 <strong>앱을 삭제하거나 Android 설정의 앱 저장공간을 지우면 함께 삭제</strong>됩니다. 앱은 기기 백업(클라우드 백업)을 사용하지 않도록 설정되어 있습니다.</p>
+    </section>
+
+    <section>
+      <h2>3. 네트워크 통신과 외부 데이터</h2>
+      <p>앱은 아래 공개 자료를 내려받기 위해 인터넷에 연결합니다. 이 요청에는 개인정보가 포함되지 않습니다.</p>
+      <ul>
+        <li>공개 실거래 데이터: <a href="https://marulabs77.github.io/today-apt-mvp/data.json">https://marulabs77.github.io/today-apt-mvp/data.json</a> (GitHub Pages로 호스팅되는 today-apt-mvp의 공개 JSON)
+          <ul>
+            <li>요청은 일반 HTTPS GET 요청이며, 사용자의 입력값이나 기기 내 저장 정보를 함께 보내지 않습니다.</li>
+            <li>GitHub(GitHub Pages)은 호스팅 사업자로서 접속 기록(IP 주소 등)을 자체 개인정보처리방침에 따라 처리할 수 있습니다. 자세한 내용은 GitHub의 개인정보처리방침을 참고하세요.</li>
+          </ul>
+        </li>
+        <li>인터넷 연결이 없거나 자료를 받지 못하면 앱에 포함된 오프라인 예시 데이터를 사용합니다.</li>
+      </ul>
+      <p>앱의 <strong>외부 링크</strong>(네이버 부동산 검색, today-apt-mvp 상세 페이지 등)는 기기의 기본 브라우저에서 열리며, 해당 웹사이트의 약관과 개인정보처리방침이 적용됩니다. 개발자는 외부 웹사이트의 개인정보 처리 방식을 통제하지 않습니다.</p>
+    </section>
+
+    <section>
+      <h2>4. 앱 권한</h2>
+      <ul>
+        <li><code>INTERNET</code>(인터넷): 위 공개 실거래 데이터를 내려받기 위해서만 사용합니다.</li>
+        <li>그 밖의 권한(위치, 연락처, 카메라, 저장공간 등)은 요청하지 않습니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>5. 보관 기간과 삭제</h2>
+      <ul>
+        <li>개발자는 이용자의 개인정보를 보관하지 않습니다.</li>
+        <li>기기 내부에 저장된 계산 입력값·설정은 앱 삭제 또는 앱 데이터 삭제로 언제든지 즉시 지울 수 있습니다.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>6. 아동의 개인정보</h2>
+      <p>앱은 만 14세 미만 아동을 주 대상으로 하지 않으며, 아동의 개인정보를 수집하지 않습니다.</p>
+    </section>
+
+    <section>
+      <h2>7. 계산 결과와 면책</h2>
+      <ul>
+        <li>앱의 취득세·중개보수·대출·투자·마진 계산 결과와 실거래 추천은 사용자가 입력한 가정과 공개 법령·금리·실거래 자료를 바탕으로 한 <strong>참고용 추정치</strong>입니다.</li>
+        <li>실제 세금, 대출 승인 여부·금리(DSR/LTV 등), 중개보수, 시세와 다를 수 있으며, 어떤 거래나 투자를 권유하지 않습니다. 중요한 결정 전에는 공인중개사, 금융기관, 세무 전문가 등에게 확인하세요.</li>
+        <li>실거래 정보는 국토교통부 실거래가 공개 자료를 가공한 것으로, <strong>최근 거래 완료 기준이며 현재 호가 매물이 아닙니다.</strong></li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>8. 방침 변경</h2>
+      <p>이 방침이 바뀌면 앱 내 [앱 정보] 화면과 이 페이지에 변경 내용과 시행일을 게시합니다.</p>
+    </section>
+
+    <section>
+      <h2>9. 문의</h2>
+      <ul>
+        <li>GitHub: <a href="https://github.com/marulabs77">https://github.com/marulabs77</a></li>
+        <li>Google Play 스토어의 MARU CALC 앱 정보 페이지에 표시된 개발자 연락처 이메일</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>부록 — 데이터 출처</h2>
+      <table>
+        <tr><th>아파트 매매·전월세 실거래가</th><td>국토교통부 실거래가 공개시스템(공공데이터포털) 자료를 today-apt-mvp(<a href="https://marulabs77.github.io/today-apt-mvp/">https://marulabs77.github.io/today-apt-mvp/</a>)에서 가공</td></tr>
+        <tr><th>취득세·지방교육세·농어촌특별세</th><td>지방세법 및 지방세법 시행령 기준</td></tr>
+        <tr><th>중개보수 상한요율</th><td>공인중개사법 시행규칙 별표 1</td></tr>
+        <tr><th>시장 금리</th><td>한국은행 가중평균금리(2026년 10월), 5대 은행 고시 금리(2026-12-17 기준)</td></tr>
+      </table>
+      <div class="note">이 페이지는 MARU CALC 앱의 개인정보처리방침 공개본입니다. 원본 문서는 maru-calc 저장소의 <code>docs/PRIVACY_POLICY.md</code>이며, 같은 내용이 <code>docs/privacy-policy.html</code>에도 있습니다.</div>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2026 MARU LAB · MARU CALC 개인정보처리방침 (시행일 2026-12-25)</p>
+  </footer>
+</body>
+</html>
