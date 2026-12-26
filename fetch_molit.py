@@ -13,9 +13,9 @@
 
 사용 예:
   export MOLIT_API_KEY="발급받은_서비스키"
-  python3 fetch_molit.py                       # 10개 지역 × 최근 60개월 → data.json
+  python3 fetch_molit.py                       # 29개 지역(서울 25개 구 + 경기 4개 지역) × 최근 60개월 → data.json
   python3 fetch_molit.py --months 3 --num-rows 1000 --regions 11710,11740,11680,11650,11200,11215 --out part_seoul.json
-                                               # 10개 지역 3개월은 약 4분 걸려 셀 300초 제한에 가까우므로 서울/경기 배치로 나눠 수집 후 합칠 수 있음
+                                               # 29개 지역 3개월은 10분 이상 걸려 셀 300초 제한을 넘으므로 4개 배치로 나눠 수집 후 합친다
   python3 fetch_molit.py --months 12           # 최근 12개월만
   python3 fetch_molit.py --out ../data.json    # 출력 경로 지정
   python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트 자체 점검
@@ -68,6 +68,45 @@ REGIONS = [
      "lawdCodes": ["11200"], "districts": {}},
     {"code": "11215", "name": "광진구", "short": "광진", "city": "서울",
      "lawdCodes": ["11215"], "districts": {}},
+    # 서울 나머지 19개 구 (2026-12-27 추가 → 서울 25개 구 전체)
+    {"code": "11110", "name": "종로구", "short": "종로", "city": "서울",
+     "lawdCodes": ["11110"], "districts": {}},
+    {"code": "11140", "name": "중구", "short": "중구", "city": "서울",
+     "lawdCodes": ["11140"], "districts": {}},
+    {"code": "11170", "name": "용산구", "short": "용산", "city": "서울",
+     "lawdCodes": ["11170"], "districts": {}},
+    {"code": "11230", "name": "동대문구", "short": "동대문", "city": "서울",
+     "lawdCodes": ["11230"], "districts": {}},
+    {"code": "11260", "name": "중랑구", "short": "중랑", "city": "서울",
+     "lawdCodes": ["11260"], "districts": {}},
+    {"code": "11290", "name": "성북구", "short": "성북", "city": "서울",
+     "lawdCodes": ["11290"], "districts": {}},
+    {"code": "11305", "name": "강북구", "short": "강북", "city": "서울",
+     "lawdCodes": ["11305"], "districts": {}},
+    {"code": "11320", "name": "도봉구", "short": "도봉", "city": "서울",
+     "lawdCodes": ["11320"], "districts": {}},
+    {"code": "11350", "name": "노원구", "short": "노원", "city": "서울",
+     "lawdCodes": ["11350"], "districts": {}},
+    {"code": "11380", "name": "은평구", "short": "은평", "city": "서울",
+     "lawdCodes": ["11380"], "districts": {}},
+    {"code": "11410", "name": "서대문구", "short": "서대문", "city": "서울",
+     "lawdCodes": ["11410"], "districts": {}},
+    {"code": "11440", "name": "마포구", "short": "마포", "city": "서울",
+     "lawdCodes": ["11440"], "districts": {}},
+    {"code": "11470", "name": "양천구", "short": "양천", "city": "서울",
+     "lawdCodes": ["11470"], "districts": {}},
+    {"code": "11500", "name": "강서구", "short": "강서", "city": "서울",
+     "lawdCodes": ["11500"], "districts": {}},
+    {"code": "11530", "name": "구로구", "short": "구로", "city": "서울",
+     "lawdCodes": ["11530"], "districts": {}},
+    {"code": "11545", "name": "금천구", "short": "금천", "city": "서울",
+     "lawdCodes": ["11545"], "districts": {}},
+    {"code": "11560", "name": "영등포구", "short": "영등포", "city": "서울",
+     "lawdCodes": ["11560"], "districts": {}},
+    {"code": "11590", "name": "동작구", "short": "동작", "city": "서울",
+     "lawdCodes": ["11590"], "districts": {}},
+    {"code": "11620", "name": "관악구", "short": "관악", "city": "서울",
+     "lawdCodes": ["11620"], "districts": {}},
     {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기",
      "lawdCodes": ["41117"], "districts": {}},
     {"code": "41130", "name": "성남시", "short": "성남", "city": "경기",
