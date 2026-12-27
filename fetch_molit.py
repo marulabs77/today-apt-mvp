@@ -13,15 +13,16 @@
 
 사용 예:
   export MOLIT_API_KEY="발급받은_서비스키"
-  python3 fetch_molit.py                       # 29개 지역(서울 25개 구 + 경기 4개 지역) × 최근 60개월 → data.json
-  python3 fetch_molit.py --months 3 --num-rows 1000 --regions 11710,11740,11680,11650,11200,11215 --out part_seoul.json
-                                               # 29개 지역 3개월은 10분 이상 걸려 셀 300초 제한을 넘으므로 4개 배치로 나눠 수집 후 합친다
-  python3 fetch_molit.py --months 12           # 최근 12개월만
-  python3 fetch_molit.py --out ../data.json    # 출력 경로 지정
-  python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트 자체 점검
+  python3 fetch_molit.py                       # 수도권 전체 83개 지역(서울 25 + 경기 47 + 인천 11) × 최근 60개월
+                                               # → data.json(전체, maru-calc 호환) + data/index.json + data/regions/{code}.json
+  python3 fetch_molit.py --months 3 --num-rows 1000 --workers 6
+                                               # 최근 3개월 전체 수도권(병렬 수집, 1~2분)
+  python3 fetch_molit.py --months 3 --regions 11710,41117 --no-split --out part.json
+                                               # 특정 지역만 수집 (41130은 성남 3개 구로 펼쳐 받음)
+  python3 fetch_molit.py --self-test           # API 키 없이 파서·코멘트·분리 저장 자체 점검
 
-index.html은 http(s) 환경에서 `data.json` → `sample-data.json` 순으로 자동으로 읽습니다.
-따라서 이 스크립트가 같은 폴더에 data.json을 쓰면 화면에 실데이터가 바로 반영됩니다.
+index.html은 http(s) 환경에서 `data/index.json`을 먼저 읽고, 선택한 지역의
+`data/regions/{code}.json`만 불러옵니다. `data.json`은 maru-calc 앱 호환용 전체 파일입니다.
 (로컬에서 index.html을 열 때는 `python3 -m http.server 8000`으로 서빙하세요.)
 
 의존성: 파이썬 표준 라이브러리만 사용 (urllib, xml.etree.ElementTree, json ...)
@@ -34,6 +35,7 @@ import math
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -55,72 +57,111 @@ KST = timezone(timedelta(hours=9))
 # - code: 화면·데이터에서 쓰는 지역(그룹) 코드. 성남시는 수정구·중원구·분당구를 하나로 묶는다.
 # - lawdCodes: 실제 API 조회에 쓰는 법정동 코드 앞 5자리. 단지 ID는 원래 시군구 코드 prefix를 유지한다.
 # - districts: 시군구 코드 → 화면 표시용 구 이름 (예: 성남시 분당구)
+# 대상 지역 (수도권 전체: 서울 25개 구 + 경기 47개 시·군·구 + 인천 11개 구·군)
+# - code: 화면·데이터에서 쓰는 지역 코드 = 법정동 코드 앞 5자리(LAWD_CD).
+#   * 2026-02-01 화성특례시 구 설치: 41590(화성시) → 41591 만세구·41593 효행구·41595 병점구·41597 동탄구
+#     (구 코드 41590은 API 0건이라 쓰지 않는다.)
+#   * 2024-01-01 부천시 구 설치: 41190 → 41192 원미구·41194 소사구·41196 오정구
+#   * 2026-07-01 인천 개편: 중구(28110)·동구(28140)·서구(28260) 폐지 →
+#     28125 제물포구·28155 영종구·28275 서해구·28290 검단구 (옛 코드는 API 0건)
+#   * 성남시(41130)는 41131 수정구·41133 중원구·41135 분당구로 나눠 넣는다.
+#     (기존 딥링크/즐겨찾기의 41130은 fetch_molit.py와 index.html에서 세 구로 펼쳐 받는다.)
+# - lawdCodes: 실제 API 조회에 쓰는 법정동 코드 앞 5자리. code와 같은 값 하나.
+# - districts: 시군구 코드 → 화면 표시용 구 이름 (단일 코드 지역은 {}).
 REGIONS = [
-    {"code": "11710", "name": "송파구", "short": "송파", "city": "서울",
-     "lawdCodes": ["11710"], "districts": {}},
-    {"code": "11740", "name": "강동구", "short": "강동", "city": "서울",
-     "lawdCodes": ["11740"], "districts": {}},
-    {"code": "11680", "name": "강남구", "short": "강남", "city": "서울",
-     "lawdCodes": ["11680"], "districts": {}},
-    {"code": "11650", "name": "서초구", "short": "서초", "city": "서울",
-     "lawdCodes": ["11650"], "districts": {}},
-    {"code": "11200", "name": "성동구", "short": "성동", "city": "서울",
-     "lawdCodes": ["11200"], "districts": {}},
-    {"code": "11215", "name": "광진구", "short": "광진", "city": "서울",
-     "lawdCodes": ["11215"], "districts": {}},
-    # 서울 나머지 19개 구 (2026-12-27 추가 → 서울 25개 구 전체)
-    {"code": "11110", "name": "종로구", "short": "종로", "city": "서울",
-     "lawdCodes": ["11110"], "districts": {}},
-    {"code": "11140", "name": "중구", "short": "중구", "city": "서울",
-     "lawdCodes": ["11140"], "districts": {}},
-    {"code": "11170", "name": "용산구", "short": "용산", "city": "서울",
-     "lawdCodes": ["11170"], "districts": {}},
-    {"code": "11230", "name": "동대문구", "short": "동대문", "city": "서울",
-     "lawdCodes": ["11230"], "districts": {}},
-    {"code": "11260", "name": "중랑구", "short": "중랑", "city": "서울",
-     "lawdCodes": ["11260"], "districts": {}},
-    {"code": "11290", "name": "성북구", "short": "성북", "city": "서울",
-     "lawdCodes": ["11290"], "districts": {}},
-    {"code": "11305", "name": "강북구", "short": "강북", "city": "서울",
-     "lawdCodes": ["11305"], "districts": {}},
-    {"code": "11320", "name": "도봉구", "short": "도봉", "city": "서울",
-     "lawdCodes": ["11320"], "districts": {}},
-    {"code": "11350", "name": "노원구", "short": "노원", "city": "서울",
-     "lawdCodes": ["11350"], "districts": {}},
-    {"code": "11380", "name": "은평구", "short": "은평", "city": "서울",
-     "lawdCodes": ["11380"], "districts": {}},
-    {"code": "11410", "name": "서대문구", "short": "서대문", "city": "서울",
-     "lawdCodes": ["11410"], "districts": {}},
-    {"code": "11440", "name": "마포구", "short": "마포", "city": "서울",
-     "lawdCodes": ["11440"], "districts": {}},
-    {"code": "11470", "name": "양천구", "short": "양천", "city": "서울",
-     "lawdCodes": ["11470"], "districts": {}},
-    {"code": "11500", "name": "강서구", "short": "강서", "city": "서울",
-     "lawdCodes": ["11500"], "districts": {}},
-    {"code": "11530", "name": "구로구", "short": "구로", "city": "서울",
-     "lawdCodes": ["11530"], "districts": {}},
-    {"code": "11545", "name": "금천구", "short": "금천", "city": "서울",
-     "lawdCodes": ["11545"], "districts": {}},
-    {"code": "11560", "name": "영등포구", "short": "영등포", "city": "서울",
-     "lawdCodes": ["11560"], "districts": {}},
-    {"code": "11590", "name": "동작구", "short": "동작", "city": "서울",
-     "lawdCodes": ["11590"], "districts": {}},
-    {"code": "11620", "name": "관악구", "short": "관악", "city": "서울",
-     "lawdCodes": ["11620"], "districts": {}},
-    {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기",
-     "lawdCodes": ["41117"], "districts": {}},
-    {"code": "41130", "name": "성남시", "short": "성남", "city": "경기",
-     "lawdCodes": ["41131", "41133", "41135"],
-     "districts": {"41131": "수정구", "41133": "중원구", "41135": "분당구"}},
-    {"code": "41450", "name": "하남시", "short": "하남", "city": "경기",
-     "lawdCodes": ["41450"], "districts": {}},
-    # 2026년 화성특례시 구 설치 이후 국토교통부 API는 화성시가 아니라 동탄구 전용
-    # 법정동 코드 41597로 응답한다(구 코드 41590은 0건). 41597 응답의 동은 반송동·석우동·
-    # 능동·오산동·청계동·영천동·목동·산척동·송동·장지동·신동·여울동 등 동탄권역이다.
-    {"code": "41597", "name": "동탄구", "short": "동탄", "city": "경기",
-     "lawdCodes": ["41597"], "districts": {}},
+    # ---------- 서울 25개 구 ----------
+    {"code": "11710", "name": "송파구", "short": "송파", "city": "서울", "lawdCodes": ["11710"], "districts": {}},
+    {"code": "11740", "name": "강동구", "short": "강동", "city": "서울", "lawdCodes": ["11740"], "districts": {}},
+    {"code": "11680", "name": "강남구", "short": "강남", "city": "서울", "lawdCodes": ["11680"], "districts": {}},
+    {"code": "11650", "name": "서초구", "short": "서초", "city": "서울", "lawdCodes": ["11650"], "districts": {}},
+    {"code": "11200", "name": "성동구", "short": "성동", "city": "서울", "lawdCodes": ["11200"], "districts": {}},
+    {"code": "11215", "name": "광진구", "short": "광진", "city": "서울", "lawdCodes": ["11215"], "districts": {}},
+    {"code": "11110", "name": "종로구", "short": "종로", "city": "서울", "lawdCodes": ["11110"], "districts": {}},
+    {"code": "11140", "name": "중구", "short": "중구", "city": "서울", "lawdCodes": ["11140"], "districts": {}},
+    {"code": "11170", "name": "용산구", "short": "용산", "city": "서울", "lawdCodes": ["11170"], "districts": {}},
+    {"code": "11230", "name": "동대문구", "short": "동대문", "city": "서울", "lawdCodes": ["11230"], "districts": {}},
+    {"code": "11260", "name": "중랑구", "short": "중랑", "city": "서울", "lawdCodes": ["11260"], "districts": {}},
+    {"code": "11290", "name": "성북구", "short": "성북", "city": "서울", "lawdCodes": ["11290"], "districts": {}},
+    {"code": "11305", "name": "강북구", "short": "강북", "city": "서울", "lawdCodes": ["11305"], "districts": {}},
+    {"code": "11320", "name": "도봉구", "short": "도봉", "city": "서울", "lawdCodes": ["11320"], "districts": {}},
+    {"code": "11350", "name": "노원구", "short": "노원", "city": "서울", "lawdCodes": ["11350"], "districts": {}},
+    {"code": "11380", "name": "은평구", "short": "은평", "city": "서울", "lawdCodes": ["11380"], "districts": {}},
+    {"code": "11410", "name": "서대문구", "short": "서대문", "city": "서울", "lawdCodes": ["11410"], "districts": {}},
+    {"code": "11440", "name": "마포구", "short": "마포", "city": "서울", "lawdCodes": ["11440"], "districts": {}},
+    {"code": "11470", "name": "양천구", "short": "양천", "city": "서울", "lawdCodes": ["11470"], "districts": {}},
+    {"code": "11500", "name": "강서구", "short": "강서", "city": "서울", "lawdCodes": ["11500"], "districts": {}},
+    {"code": "11530", "name": "구로구", "short": "구로", "city": "서울", "lawdCodes": ["11530"], "districts": {}},
+    {"code": "11545", "name": "금천구", "short": "금천", "city": "서울", "lawdCodes": ["11545"], "districts": {}},
+    {"code": "11560", "name": "영등포구", "short": "영등포", "city": "서울", "lawdCodes": ["11560"], "districts": {}},
+    {"code": "11590", "name": "동작구", "short": "동작", "city": "서울", "lawdCodes": ["11590"], "districts": {}},
+    {"code": "11620", "name": "관악구", "short": "관악", "city": "서울", "lawdCodes": ["11620"], "districts": {}},
+    # ---------- 경기 47개 시·군·구 ----------
+    {"code": "41111", "name": "수원 장안구", "short": "장안", "city": "경기", "lawdCodes": ["41111"], "districts": {}},
+    {"code": "41113", "name": "수원 권선구", "short": "권선", "city": "경기", "lawdCodes": ["41113"], "districts": {}},
+    {"code": "41115", "name": "수원 팔달구", "short": "팔달", "city": "경기", "lawdCodes": ["41115"], "districts": {}},
+    {"code": "41117", "name": "수원 영통구", "short": "영통", "city": "경기", "lawdCodes": ["41117"], "districts": {}},
+    {"code": "41131", "name": "성남 수정구", "short": "수정", "city": "경기", "lawdCodes": ["41131"], "districts": {}},
+    {"code": "41133", "name": "성남 중원구", "short": "중원", "city": "경기", "lawdCodes": ["41133"], "districts": {}},
+    {"code": "41135", "name": "성남 분당구", "short": "분당", "city": "경기", "lawdCodes": ["41135"], "districts": {}},
+    {"code": "41150", "name": "의정부시", "short": "의정부", "city": "경기", "lawdCodes": ["41150"], "districts": {}},
+    {"code": "41171", "name": "안양 만안구", "short": "만안", "city": "경기", "lawdCodes": ["41171"], "districts": {}},
+    {"code": "41173", "name": "안양 동안구", "short": "동안", "city": "경기", "lawdCodes": ["41173"], "districts": {}},
+    {"code": "41192", "name": "부천 원미구", "short": "원미", "city": "경기", "lawdCodes": ["41192"], "districts": {}},
+    {"code": "41194", "name": "부천 소사구", "short": "소사", "city": "경기", "lawdCodes": ["41194"], "districts": {}},
+    {"code": "41196", "name": "부천 오정구", "short": "오정", "city": "경기", "lawdCodes": ["41196"], "districts": {}},
+    {"code": "41210", "name": "광명시", "short": "광명", "city": "경기", "lawdCodes": ["41210"], "districts": {}},
+    {"code": "41220", "name": "평택시", "short": "평택", "city": "경기", "lawdCodes": ["41220"], "districts": {}},
+    {"code": "41250", "name": "동두천시", "short": "동두천", "city": "경기", "lawdCodes": ["41250"], "districts": {}},
+    {"code": "41271", "name": "안산 상록구", "short": "상록", "city": "경기", "lawdCodes": ["41271"], "districts": {}},
+    {"code": "41273", "name": "안산 단원구", "short": "단원", "city": "경기", "lawdCodes": ["41273"], "districts": {}},
+    {"code": "41281", "name": "고양 덕양구", "short": "덕양", "city": "경기", "lawdCodes": ["41281"], "districts": {}},
+    {"code": "41285", "name": "고양 일산동구", "short": "일산동", "city": "경기", "lawdCodes": ["41285"], "districts": {}},
+    {"code": "41287", "name": "고양 일산서구", "short": "일산서", "city": "경기", "lawdCodes": ["41287"], "districts": {}},
+    {"code": "41290", "name": "과천시", "short": "과천", "city": "경기", "lawdCodes": ["41290"], "districts": {}},
+    {"code": "41310", "name": "구리시", "short": "구리", "city": "경기", "lawdCodes": ["41310"], "districts": {}},
+    {"code": "41360", "name": "남양주시", "short": "남양주", "city": "경기", "lawdCodes": ["41360"], "districts": {}},
+    {"code": "41370", "name": "오산시", "short": "오산", "city": "경기", "lawdCodes": ["41370"], "districts": {}},
+    {"code": "41390", "name": "시흥시", "short": "시흥", "city": "경기", "lawdCodes": ["41390"], "districts": {}},
+    {"code": "41410", "name": "군포시", "short": "군포", "city": "경기", "lawdCodes": ["41410"], "districts": {}},
+    {"code": "41430", "name": "의왕시", "short": "의왕", "city": "경기", "lawdCodes": ["41430"], "districts": {}},
+    {"code": "41450", "name": "하남시", "short": "하남", "city": "경기", "lawdCodes": ["41450"], "districts": {}},
+    {"code": "41461", "name": "용인 처인구", "short": "처인", "city": "경기", "lawdCodes": ["41461"], "districts": {}},
+    {"code": "41463", "name": "용인 기흥구", "short": "기흥", "city": "경기", "lawdCodes": ["41463"], "districts": {}},
+    {"code": "41465", "name": "용인 수지구", "short": "수지", "city": "경기", "lawdCodes": ["41465"], "districts": {}},
+    {"code": "41480", "name": "파주시", "short": "파주", "city": "경기", "lawdCodes": ["41480"], "districts": {}},
+    {"code": "41500", "name": "이천시", "short": "이천", "city": "경기", "lawdCodes": ["41500"], "districts": {}},
+    {"code": "41550", "name": "안성시", "short": "안성", "city": "경기", "lawdCodes": ["41550"], "districts": {}},
+    {"code": "41570", "name": "김포시", "short": "김포", "city": "경기", "lawdCodes": ["41570"], "districts": {}},
+    {"code": "41591", "name": "화성 만세구", "short": "만세", "city": "경기", "lawdCodes": ["41591"], "districts": {}},
+    {"code": "41593", "name": "화성 효행구", "short": "효행", "city": "경기", "lawdCodes": ["41593"], "districts": {}},
+    {"code": "41595", "name": "화성 병점구", "short": "병점", "city": "경기", "lawdCodes": ["41595"], "districts": {}},
+    {"code": "41597", "name": "화성 동탄구", "short": "동탄", "city": "경기", "lawdCodes": ["41597"], "districts": {}},
+    {"code": "41610", "name": "광주시", "short": "광주", "city": "경기", "lawdCodes": ["41610"], "districts": {}},
+    {"code": "41630", "name": "양주시", "short": "양주", "city": "경기", "lawdCodes": ["41630"], "districts": {}},
+    {"code": "41650", "name": "포천시", "short": "포천", "city": "경기", "lawdCodes": ["41650"], "districts": {}},
+    {"code": "41670", "name": "여주시", "short": "여주", "city": "경기", "lawdCodes": ["41670"], "districts": {}},
+    {"code": "41800", "name": "연천군", "short": "연천", "city": "경기", "lawdCodes": ["41800"], "districts": {}},
+    {"code": "41820", "name": "가평군", "short": "가평", "city": "경기", "lawdCodes": ["41820"], "districts": {}},
+    {"code": "41830", "name": "양평군", "short": "양평", "city": "경기", "lawdCodes": ["41830"], "districts": {}},
+    # ---------- 인천 11개 구·군 (2026-07-01 개편 코드) ----------
+    {"code": "28125", "name": "제물포구", "short": "제물포", "city": "인천", "lawdCodes": ["28125"], "districts": {}},
+    {"code": "28155", "name": "영종구", "short": "영종", "city": "인천", "lawdCodes": ["28155"], "districts": {}},
+    {"code": "28177", "name": "미추홀구", "short": "미추홀", "city": "인천", "lawdCodes": ["28177"], "districts": {}},
+    {"code": "28185", "name": "연수구", "short": "연수", "city": "인천", "lawdCodes": ["28185"], "districts": {}},
+    {"code": "28200", "name": "남동구", "short": "남동", "city": "인천", "lawdCodes": ["28200"], "districts": {}},
+    {"code": "28237", "name": "부평구", "short": "부평", "city": "인천", "lawdCodes": ["28237"], "districts": {}},
+    {"code": "28245", "name": "계양구", "short": "계양", "city": "인천", "lawdCodes": ["28245"], "districts": {}},
+    {"code": "28275", "name": "서해구", "short": "서해", "city": "인천", "lawdCodes": ["28275"], "districts": {}},
+    {"code": "28290", "name": "검단구", "short": "검단", "city": "인천", "lawdCodes": ["28290"], "districts": {}},
+    {"code": "28710", "name": "강화군", "short": "강화", "city": "인천", "lawdCodes": ["28710"], "districts": {}},
+    {"code": "28720", "name": "옹진군", "short": "옹진", "city": "인천", "lawdCodes": ["28720"], "districts": {}},
 ]
 
+# 옛 지역 코드 별칭 → 새 지역 코드 목록 (기존 딥링크·즐겨찾기 호환)
+# 41130 성남시(수정·중원·분당 묶음)는 2026-12-28 분리됨.
+LEGACY_REGION_ALIASES = {
+    "41130": ["41131", "41133", "41135"],
+}
 
 def region_lawd_codes(region: dict) -> list[str]:
     return region.get("lawdCodes") or [region["code"]]
@@ -284,18 +325,37 @@ def normalize_rent_item(raw: dict) -> dict | None:
     }
 
 
+def _is_retryable_error(msg: str) -> bool:
+    """API 일시 오류(요청 한도 초과·서버 오류·연결 끊김)면 재시도."""
+    m = msg.lower()
+    return ("resultcode=22" in m or "resultcode=20" in m or "limited" in m
+            or "http 429" in m or "http 500" in m or "http 502" in m or "http 503" in m
+            or "http 504" in m or "timed out" in m or "remote end closed" in m
+            or "connection reset" in m or "요청 실패" in m)
+
+
 def fetch_month(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
-                num_rows: int = 100, max_pages: int = 30):
-    """한 지역·한 계약월의 모든 페이지를 수집 → (원본 item(dict) 리스트, 요청 페이지 수)."""
+                num_rows: int = 100, max_pages: int = 30, retries: int = 3):
+    """한 지역·한 계약월의 모든 페이지를 수집 → (원본 item(dict) 리스트, 요청 페이지 수).
+    요청 한도 초과/일시 오류는 지수 백오프로 재시도한다."""
     all_items: list[dict] = []
     page = 1
     total = None
     while True:
         url = _build_url(base_url, service_key, lawd_cd, deal_ymd, page, num_rows)
-        xml_bytes = http_get(url)
-        code, msg, items, total_cnt = parse_response(xml_bytes)
-        if code not in ("00", "000"):
-            raise ApiError(f"{lawd_cd}/{deal_ymd} API 오류 resultCode={code} {msg}")
+        attempt = 0
+        while True:
+            try:
+                xml_bytes = http_get(url)
+                code, msg, items, total_cnt = parse_response(xml_bytes)
+                if code not in ("00", "000"):
+                    raise ApiError(f"{lawd_cd}/{deal_ymd} API 오류 resultCode={code} {msg}")
+                break
+            except ApiError as e:
+                if attempt >= retries - 1 or not _is_retryable_error(str(e)):
+                    raise
+                attempt += 1
+                time.sleep(1.5 * (2 ** (attempt - 1)))
         total = total_cnt if total is None else total
         all_items.extend(items)
         if not items or len(all_items) >= total or page >= max_pages:
@@ -304,13 +364,50 @@ def fetch_month(base_url: str, service_key: str, lawd_cd: str, deal_ymd: str,
     return all_items, page
 
 
+def _run_fetch_tasks(tasks: list[tuple], base_url: str, service_key: str,
+                     num_rows: int, max_pages: int, delay: float, workers: int,
+                     verbose: bool = False, label: str = "") -> dict:
+    """(key, lawd_cd, ymd) 작업 목록을 ThreadPoolExecutor로 병렬 수집.
+    반환: {key: (items, pages) | Exception}. 결과는 tasks 순서와 무관하게 채워진다."""
+    results: dict = {}
+    total = len(tasks)
+
+    def run(task):
+        _, lawd_cd, ymd = task
+        if delay:
+            time.sleep(delay)
+        return fetch_month(base_url, service_key, lawd_cd, ymd, num_rows, max_pages)
+
+    if workers <= 1:
+        for t in tasks:
+            try:
+                results[t[0]] = run(t)
+            except Exception as e:  # noqa: BLE001 - 작업별 오류를 모아 계속 진행
+                results[t[0]] = e
+        return results
+
+    done = 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        fut_map = {ex.submit(run, t): t for t in tasks}
+        for fut in as_completed(fut_map):
+            t = fut_map[fut]
+            try:
+                results[t[0]] = fut.result()
+            except Exception as e:  # noqa: BLE001
+                results[t[0]] = e
+            done += 1
+            if verbose and (done % 25 == 0 or done == total):
+                print(f"  · {label} 진행 {done}/{total}", flush=True)
+    return results
+
 # --------------------------------------------------------------------------- #
 # 전세(전월세 실거래) 수집·매칭
 # --------------------------------------------------------------------------- #
 def collect_rent(apartments: dict[str, dict], regions: list[dict], months: list[str],
                  base_url: str, service_key: str, num_rows: int, max_pages: int,
-                 delay: float, verbose: bool = False):
-    """매매 실거래로 모은 단지(apartments)에 전월세 API의 순수 전세 거래를 매칭해 모은다."""
+                 delay: float, verbose: bool = False, workers: int = 6):
+    """매매 실거래로 모은 단지(apartments)에 전월세 API의 순수 전세 거래를 매칭해 모은다.
+    (지역·법정동코드·월) 단위 요청을 병렬로 받은 뒤, 지역 순서대로 매칭한다."""
     by_seq: dict[str, str] = {}
     by_name: dict[tuple, str] = {}
     for aid, apt in apartments.items():
@@ -323,18 +420,28 @@ def collect_rent(apartments: dict[str, dict], regions: list[dict], months: list[
     seen: set[tuple] = set()
     per_apt: dict[str, list[dict]] = {}
 
+    tasks = []
+    for region in regions:
+        for lawd_cd in region_lawd_codes(region):
+            for ymd in months:
+                tasks.append(((region["code"], lawd_cd, ymd), lawd_cd, ymd))
+    results = _run_fetch_tasks(tasks, base_url, service_key, num_rows, max_pages,
+                               delay, workers, verbose, "전세")
+
     for region in regions:
         code = region["code"]
         region_jeonse = 0
         for lawd_cd in region_lawd_codes(region):
             for ymd in months:
-                try:
-                    raw_items, pages = fetch_month(base_url, service_key, lawd_cd, ymd, num_rows, max_pages)
-                    stats["requests"] += pages
-                except ApiError as e:
-                    stats["warnings"].append(f"rent {lawd_cd}/{ymd}: {e}")
-                    print(f"  ! rent {lawd_cd}/{ymd} 실패: {e}", file=sys.stderr)
+                res = results.get((code, lawd_cd, ymd))
+                if res is None:
                     continue
+                if isinstance(res, Exception):
+                    stats["warnings"].append(f"rent {lawd_cd}/{ymd}: {res}")
+                    print(f"  ! rent {lawd_cd}/{ymd} 실패: {res}", file=sys.stderr)
+                    continue
+                raw_items, pages = res
+                stats["requests"] += pages
                 if verbose:
                     print(f"  · rent {lawd_cd}/{ymd}: {len(raw_items)}건")
                 for raw in raw_items:
@@ -365,11 +472,8 @@ def collect_rent(apartments: dict[str, dict], regions: list[dict], months: list[
                     per_apt.setdefault(aid, []).append(rent)
                     stats["jeonse"] += 1
                     region_jeonse += 1
-                if delay:
-                    time.sleep(delay)
-        print(f"[{code} {region['name']}] 전세(순수 전세) {region_jeonse}건 수집")
+        print(f"[{code} {region['name']}] 전세(순수 전세) {region_jeonse}건 수집", flush=True)
     return per_apt, stats
-
 
 def _mode_area(deals: list[dict]) -> float:
     """평형 버킷 안에서 가장 많이 거래된 전용면적(표본 전용면적)."""
@@ -626,13 +730,23 @@ def build_commentary(apt: dict, as_of: date, window_days: int = RECENT_WINDOW_DA
 # 실행
 # --------------------------------------------------------------------------- #
 def collect(regions: list[dict], months: list[str], base_url: str, service_key: str,
-            num_rows: int, max_pages: int, delay: float, verbose: bool = False) -> dict:
+            num_rows: int, max_pages: int, delay: float, verbose: bool = False,
+            workers: int = 6) -> dict:
+    """매매 실거래를 (지역·법정동코드·월) 단위로 병렬 수집한 뒤 지역 순서대로 단지·거래를 만든다."""
     apartments: dict[str, dict] = {}
     warnings: list[str] = []
     requests_made = 0
     canceled_skipped = 0
     invalid_skipped = 0
     seen_deals: set[tuple] = set()
+
+    tasks = []
+    for region in regions:
+        for lawd_cd in region_lawd_codes(region):
+            for ymd in months:
+                tasks.append(((region["code"], lawd_cd, ymd), lawd_cd, ymd))
+    results = _run_fetch_tasks(tasks, base_url, service_key, num_rows, max_pages,
+                               delay, workers, verbose, "매매")
 
     for region in regions:
         code = region["code"]
@@ -641,13 +755,15 @@ def collect(regions: list[dict], months: list[str], base_url: str, service_key: 
         for lawd_cd in region_lawd_codes(region):
             district = districts.get(lawd_cd, "")
             for ymd in months:
-                try:
-                    raw_items, pages = fetch_month(base_url, service_key, lawd_cd, ymd, num_rows, max_pages)
-                    requests_made += pages
-                except ApiError as e:
-                    warnings.append(f"{lawd_cd}/{ymd}: {e}")
-                    print(f"  ! {lawd_cd}/{ymd} 실패: {e}", file=sys.stderr)
+                res = results.get((code, lawd_cd, ymd))
+                if res is None:
                     continue
+                if isinstance(res, Exception):
+                    warnings.append(f"{lawd_cd}/{ymd}: {res}")
+                    print(f"  ! {lawd_cd}/{ymd} 실패: {res}", file=sys.stderr)
+                    continue
+                raw_items, pages = res
+                requests_made += pages
                 if verbose:
                     print(f"  · {lawd_cd}/{ymd}: {len(raw_items)}건")
                 for raw in raw_items:
@@ -691,7 +807,7 @@ def collect(regions: list[dict], months: list[str], base_url: str, service_key: 
                     apt["deals"].append(deal)
                     region_deals += 1
         label = f"{region['name']}" + (f" ({'/'.join(region_lawd_codes(region))})" if len(region_lawd_codes(region)) > 1 else "")
-        print(f"[{code} {label}] {len(months)}개월 · {region_deals}건 수집")
+        print(f"[{code} {label}] {len(months)}개월 · {region_deals}건 수집", flush=True)
 
     return {
         "apartments": apartments,
@@ -700,7 +816,6 @@ def collect(regions: list[dict], months: list[str], base_url: str, service_key: 
         "canceled_skipped": canceled_skipped,
         "invalid_skipped": invalid_skipped,
     }
-
 
 def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
                   months: list[str], warnings: list[str], requests: int,
@@ -772,6 +887,117 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
     }
     return {"meta": meta, "apartments": out_apts}
 
+
+# --------------------------------------------------------------------------- #
+# 지역별 분리 저장 (data/index.json + data/regions/{code}.json)
+# --------------------------------------------------------------------------- #
+def compute_region_stats(apts: list[dict], as_of: date, window_days: int = RECENT_WINDOW_DAYS) -> dict:
+    """지역 하나의 요약 통계. index.html의 prepare()와 같은 규칙으로 최근 N일 건수·신고가·급락을 센다."""
+    cut = _shift_date(as_of, window_days)
+    deals_total = 0
+    recent_deals = 0
+    matched_deals = 0
+    rate_sum = 0.0
+    new_high = 0
+    drop = 0
+    for apt in apts:
+        deals = apt.get("deals") or []
+        deals_total += len(deals)
+        for d in deals:
+            if d.get("jeonseRate") is not None:
+                matched_deals += 1
+                rate_sum += float(d["jeonseRate"])
+        by_bucket: dict[int, list[dict]] = {}
+        for d in deals:
+            by_bucket.setdefault(area_bucket(d["area"]), []).append(d)
+        for lst in by_bucket.values():
+            lst.sort(key=lambda d: (d["date"], d["price"]))
+            high = max(d["price"] for d in lst)
+            run_high = None
+            for d in lst:
+                is_new_high = run_high is not None and d["price"] > run_high
+                run_high = d["price"] if run_high is None else max(run_high, d["price"])
+                if d["date"] >= cut:
+                    recent_deals += 1
+                    if is_new_high:
+                        new_high += 1
+                    if d["price"] <= high * 0.9 + 1e-9:
+                        drop += 1
+    return {
+        "complexes": len(apts),
+        "deals": deals_total,
+        "recentDeals": recent_deals,
+        "newHigh": new_high,
+        "drop": drop,
+        "jeonseDeals": matched_deals,
+        "avgJeonseRate": round(rate_sum / matched_deals, 1) if matched_deals else None,
+    }
+
+
+def write_split(dataset: dict, split_dir: Path) -> dict:
+    """전체 데이터셋을 지역별 JSON으로 나눠 저장한다.
+    - {split_dir}/index.json : meta + 지역 목록·요약 통계(단지 수·매매 건수·최근 N일 건수·신고가·평균 전세가율·파일 크기)
+    - {split_dir}/regions/{code}.json : 해당 지역 단지·거래 배열
+    반환: index 객체(요약 통계 포함)."""
+    split_dir = Path(split_dir)
+    regions_dir = split_dir / "regions"
+    regions_dir.mkdir(parents=True, exist_ok=True)
+    meta = dataset["meta"]
+    as_of = date.fromisoformat(meta["asOfDate"])
+    window_days = int(meta.get("recentWindowDays") or RECENT_WINDOW_DAYS)
+    by_region: dict[str, list[dict]] = {}
+    for apt in dataset.get("apartments", []):
+        by_region.setdefault(apt.get("region", ""), []).append(apt)
+
+    index_regions = []
+    valid_files = set()
+    for region in meta.get("regions", []):
+        code = region["code"]
+        apts = by_region.get(code, [])
+        stats = compute_region_stats(apts, as_of, window_days)
+        payload = {
+            "schemaVersion": meta.get("schemaVersion", 2),
+            "region": region,
+            "asOfDate": meta["asOfDate"],
+            "generatedAt": meta.get("generatedAt"),
+            "recentWindowDays": window_days,
+            "apartments": apts,
+        }
+        fname = f"regions/{code}.json"
+        fpath = split_dir / fname
+        with open(fpath, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        stats["bytes"] = fpath.stat().st_size
+        valid_files.add(f"{code}.json")
+        entry = dict(region)
+        entry["file"] = fname
+        entry["stats"] = stats
+        index_regions.append(entry)
+
+    # 목록에서 빠진 예전 지역 파일 정리
+    for old in regions_dir.glob("*.json"):
+        if old.name not in valid_files:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+
+    index_obj = {
+        "meta": meta,
+        "regions": index_regions,
+        "totals": {
+            "regions": len(index_regions),
+            "complexes": sum(r["stats"]["complexes"] for r in index_regions),
+            "deals": sum(r["stats"]["deals"] for r in index_regions),
+            "recentDeals": sum(r["stats"]["recentDeals"] for r in index_regions),
+            "newHigh": sum(r["stats"]["newHigh"] for r in index_regions),
+            "drop": sum(r["stats"]["drop"] for r in index_regions),
+            "bytes": sum(r["stats"]["bytes"] for r in index_regions),
+        },
+    }
+    with open(split_dir / "index.json", "w", encoding="utf-8") as f:
+        json.dump(index_obj, f, ensure_ascii=False, separators=(",", ":"))
+    return index_obj
 
 def run_self_test() -> int:
     """API 키 없이 XML 파서·정규화·집계·코멘트 생성을 검증."""
@@ -886,6 +1112,20 @@ def run_self_test() -> int:
     # 월 목록 확인
     ml = month_list(60, date(2026, 12, 22))
     assert ml[0] == "202201" and ml[-1] == "202612" and len(ml) == 60, (ml[0], ml[-1], len(ml))
+    # 지역 목록·별칭·분리 저장 점검
+    assert len(REGIONS) == 83, len(REGIONS)
+    assert len({r["code"] for r in REGIONS}) == 83
+    assert [r["city"] for r in REGIONS].count("서울") == 25
+    assert [r["city"] for r in REGIONS].count("경기") == 47
+    assert [r["city"] for r in REGIONS].count("인천") == 11
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        idx = write_split(ds2, Path(td))
+        assert (Path(td) / "index.json").exists() and (Path(td) / "regions" / "11710.json").exists()
+        r11710 = next(r for r in idx["regions"] if r["code"] == "11710")
+        assert r11710["stats"]["complexes"] == 1 and r11710["stats"]["deals"] == 3
+        assert r11710["stats"]["jeonseDeals"] == 2 and r11710["stats"]["avgJeonseRate"] == a2["jeonseRate"]
+        assert idx["totals"]["regions"] == 83
     print("self-test OK")
     print("  - 파서: 4 item (해제 1건 제외 3건)")
     print("  - 코멘트[0]:", a["commentary"]["paragraphs"][0])
@@ -905,9 +1145,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="지역 코드 쉼표 구분 (기본: " + ",".join(r["code"] for r in REGIONS) + ")")
     parser.add_argument("--out", default=str(Path(__file__).resolve().parent / "data.json"),
                         help="출력 JSON 경로 (기본: 스크립트와 같은 폴더의 data.json)")
-    parser.add_argument("--delay", type=float, default=0.12, help="요청 간 대기(초)")
-    parser.add_argument("--num-rows", type=int, default=100, help="페이지당 건수")
+    parser.add_argument("--delay", type=float, default=0.05, help="요청 전 대기(초, 워커별)")
+    parser.add_argument("--workers", type=int, default=6, help="병렬 요청 워커 수 (기본 6, 1이면 순차)")
+    parser.add_argument("--num-rows", type=int, default=1000, help="페이지당 건수 (기본 1000)")
     parser.add_argument("--max-pages", type=int, default=30, help="월별 최대 페이지")
+    parser.add_argument("--split-dir", default=str(Path(__file__).resolve().parent / "data"),
+                        help="지역별 분리 저장 폴더 (기본: 스크립트 폴더의 data/ → index.json + regions/{code}.json)")
+    parser.add_argument("--no-split", action="store_true", help="지역별 분리 저장(index.json·regions/*.json) 생략")
     parser.add_argument("--base-url", default=API_URL, help="매매 API 엔드포인트 (테스트용)")
     parser.add_argument("--rent-base-url", default=RENT_API_URL, help="전월세 API 엔드포인트")
     parser.add_argument("--no-rent", action="store_true", help="전월세(전세) 수집 생략")
@@ -932,10 +1176,17 @@ def main(argv: list[str] | None = None) -> int:
 
     as_of = date.fromisoformat(args.as_of) if args.as_of else datetime.now(KST).date()
     wanted = [c.strip() for c in args.regions.split(",") if c.strip()]
-    # 그룹 코드(41130)뿐 아니라 원 시군구 코드(41131/41133/41135)도 해당 그룹으로 받아 준다.
+    # 옛 묶음 코드(41130 성남시)는 세 구(41131/41133/41135)로 펼쳐 받는다.
+    expanded: list[str] = []
+    for c in wanted:
+        if c in LEGACY_REGION_ALIASES:
+            expanded.extend(LEGACY_REGION_ALIASES[c])
+        else:
+            expanded.append(c)
+    by_code = {r["code"]: r for r in REGIONS}
     matched_codes: set[str] = set()
     missing: list[str] = []
-    for c in wanted:
+    for c in expanded:
         hit = None
         for r in REGIONS:
             if c == r["code"] or c in region_lawd_codes(r):
@@ -959,15 +1210,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  참고: 5년 최고/최저가 계산에는 {HISTORY_YEARS * 12}개월이 필요합니다 (현재 {args.months}개월).",
               file=sys.stderr)
 
+    t0 = time.time()
     collected = collect(regions, months, args.base_url, service_key,
-                        args.num_rows, args.max_pages, args.delay, args.verbose)
+                        args.num_rows, args.max_pages, args.delay, args.verbose,
+                        workers=args.workers)
     rent_by_apt: dict[str, list[dict]] = {}
     rent_stats: dict = {}
     if not args.no_rent:
         print("MOLIT 전월세 실거래 수집 시작(순수 전세만 매칭)")
         rent_by_apt, rent_stats = collect_rent(
             collected["apartments"], regions, months, args.rent_base_url, service_key,
-            args.num_rows, args.max_pages, args.delay, args.verbose)
+            args.num_rows, args.max_pages, args.delay, args.verbose,
+            workers=args.workers)
     dataset = build_dataset(collected["apartments"], as_of, regions, months,
                             collected["warnings"], collected["requests"],
                             collected["canceled_skipped"], args.base_url,
@@ -979,6 +1233,14 @@ def main(argv: list[str] | None = None) -> int:
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(dataset, f, ensure_ascii=False, separators=(",", ":"))
 
+    elapsed = time.time() - t0
+    if not args.no_split:
+        idx = write_split(dataset, Path(args.split_dir))
+        t = idx["totals"]
+        print(f"분리 저장: {args.split_dir}/index.json + regions/*.json ({t['regions']}개 지역 · {t['bytes']:,}바이트)")
+    else:
+        print(f"분리 저장 생략 (--no-split) · data.json {out_path.stat().st_size:,}바이트")
+
     n_deals = sum(len(a["deals"]) for a in dataset["apartments"])
     n_comment = sum(1 for a in dataset["apartments"] if a.get("commentary"))
     print(f"완료: 단지 {len(dataset['apartments'])}개 · 거래 {n_deals:,}건 · 코멘트 {n_comment}개 · "
@@ -986,7 +1248,7 @@ def main(argv: list[str] | None = None) -> int:
     j = dataset["meta"].get("jeonse") or {}
     print(f"전세: 수집 {j.get('jeonseCollected', 0):,}건 · 전세가율 매칭 거래 {j.get('dealsMatched', 0):,}/{j.get('dealsTotal', 0):,}건 "
           f"({j.get('dealMatchRate')}%) · 평균 전세가율 {j.get('avgRate')}% · 평형 매칭 {j.get('bucketsMatched', 0)}/{j.get('bucketsTotal', 0)}")
-    print(f"저장: {out_path}")
+    print(f"저장: {out_path} ({out_path.stat().st_size:,}바이트) · 수집 소요 {elapsed:.1f}초 · API 요청 {collected['requests'] + rent_stats.get('requests', 0)}회")
     print("이제 같은 폴더에서 `python3 -m http.server 8000` 후 index.html을 열면 실데이터가 반영됩니다.")
     return 0
 
