@@ -53,18 +53,13 @@ button{font-family:inherit}
 .banner .b-dot{margin-top:6px}
 .banner strong{font-weight:800}
 .banner-sample{background:var(--amber-bg);border-bottom-color:var(--amber-line);color:var(--amber)}
-.banner-real{background:var(--teal-bg);border-bottom-color:var(--teal-line);color:var(--teal)}
+.banner-error{background:var(--up-soft);border-bottom-color:var(--up-line);color:var(--up)}
 .banner .b-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
 .banner .b-sub{opacity:.85}
 .load-progress{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--blue-soft);border:1px solid var(--blue-line);color:var(--blue);font-size:13px;font-weight:700}
 
-/* ---------- hero ---------- */
-.hero{padding:22px 0 10px}
-.hero h1{margin:0 0 6px;font-size:clamp(21px,3.2vw,28px);letter-spacing:-.03em;line-height:1.3}
-.hero p{margin:0;color:var(--muted);font-size:13.5px}
-
 /* ---------- dropdown filters (지역·면적 다중 선택) ---------- */
-.dd-row{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.dd-row{position:relative;display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .dd{position:static;display:flex;max-width:100%}
 .dd-btn{display:inline-flex;align-items:center;gap:7px;height:42px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);font-size:13.5px;font-weight:700;cursor:pointer;transition:.15s;max-width:100%}
 .dd-btn:hover{border-color:var(--blue-line)}
@@ -347,7 +342,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .deal{padding:12px 13px;gap:8px 10px}
   .deal-price .p-main{font-size:17px}
   .deal-meta{display:block;margin-left:0;margin-top:1px}
-  .hero{padding:16px 0 6px}
+  .dd-row{margin-top:12px}
   .metric{padding:12px 12px}
   .metric .m-label{font-size:11.5px;gap:4px}
   .metric .m-ico{display:none}
@@ -401,16 +396,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   </div>
 </header>
 
-<div id="dataBanner" class="banner banner-sample" role="status"></div>
-
 <main class="wrap" id="app">
   <!-- ================= 오늘의 실거래 요약 뷰 ================= -->
   <section id="viewToday" aria-label="오늘의 실거래 요약">
-    <div class="hero">
-      <h1>오늘의 아파트 실거래가</h1>
-      <p>국토교통부 실거래가 공개자료를 매일 정리해 신고가와 급락 거래, 전세가율을 한눈에 보여 드립니다. 단지를 누르면 5년 가격 추이와 자동 시장 코멘트가 열립니다.</p>
-    </div>
-
     <div class="dd-row" id="ddRow" aria-label="지역·면적 필터">
       <div class="city-seg" id="citySeg" role="group" aria-label="시·도 큰 카테고리 선택">
         <button type="button" class="cs-btn active" data-city="all" aria-pressed="true" title="서울·경기 모든 지역 보기">전체</button>
@@ -2049,18 +2037,33 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   }
 
   // ---------- load ----------
+  // 상단 배너는 기본적으로 표시하지 않는다. 샘플 데이터이거나 데이터 로드에 실패했을 때만 헤더 바로 아래에 만든다.
+  function setDataBanner(kind, html) {
+    var el = document.getElementById('dataBanner');
+    if (!kind) {
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+      return;
+    }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'dataBanner';
+      el.setAttribute('role', 'status');
+      var hdr = document.querySelector('.site-header');
+      if (hdr && hdr.parentNode) hdr.parentNode.insertBefore(el, hdr.nextSibling);
+      else document.body.insertBefore(el, document.body.firstChild);
+    }
+    el.className = 'banner ' + (kind === 'error' ? 'banner-error' : 'banner-sample');
+    el.innerHTML = html;
+  }
+
   function applyMeta() {
     var m = META;
-    var banner = $('#dataBanner');
     var isSample = m.source !== 'molit';
     if (isSample) {
-      banner.className = 'banner banner-sample';
-      banner.innerHTML = '<div class="wrap"><span class="b-dot" aria-hidden="true"></span><span><strong>테스트용 샘플 데이터 (공공데이터포털 API 키 연결 시 실데이터 자동 반영)</strong></span><span class="b-sub">· 기준일 ' + esc(dashDate(m.asOfDate)) + ' · 실제 시세가 아닌 화면·기능 검증용 가상 수치입니다</span></div>';
+      setDataBanner('sample', '<div class="wrap"><span class="b-dot" aria-hidden="true"></span><span><strong>테스트용 샘플 데이터 (공공데이터포털 API 키 연결 시 실데이터 자동 반영)</strong></span><span class="b-sub">· 기준일 ' + esc(dashDate(m.asOfDate)) + ' · 실제 시세가 아닌 화면·기능 검증용 가상 수치입니다</span></div>');
       $('#footMode').textContent = '테스트용 샘플 데이터 표시 중';
     } else {
-      banner.className = 'banner banner-real';
-      var cov = m.monthsCovered && m.monthsCovered.length >= 2 ? m.monthsCovered[0] + '~' + m.monthsCovered[m.monthsCovered.length - 1] : '';
-      banner.innerHTML = '<div class="wrap"><span class="b-dot" aria-hidden="true"></span><span><strong>공공데이터포털 실거래 데이터</strong> · 국토교통부 아파트 매매 실거래가 상세 자료' + (m.rent && m.rent.jeonse ? ' + 전월세(순수 전세) ' + num(m.rent.jeonse) + '건' : '') + (cov ? ' (' + esc(cov) + ')' : '') + ' 기준일 ' + esc(dashDate(m.asOfDate)) + '</span></div>';
+      setDataBanner(null);
       $('#footMode').textContent = '실데이터 · ' + (m.generatedAt ? '수집 ' + esc(m.generatedAt.slice(0, 16).replace('T', ' ')) : '공공데이터포털');
     }
     $('#footSource').textContent = m.disclaimer || $('#footSource').textContent;
@@ -2090,7 +2093,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function boot() {
     loadIndex().then(function (res) {
       if (!res) {
-        $('#dataBanner').innerHTML = '<div class="wrap"><span class="b-dot"></span><span><strong>데이터를 불러오지 못했습니다.</strong> fetch_molit.py로 생성한 data/index.json·data/regions/*.json(또는 data.json)을 같은 폴더에 두고 http 서버로 열어 주세요.</span></div>';
+        setDataBanner('error', '<div class="wrap"><span class="b-dot"></span><span><strong>데이터를 불러오지 못했습니다.</strong> fetch_molit.py로 생성한 data/index.json·data/regions/*.json(또는 data.json)을 같은 폴더에 두고 http 서버로 열어 주세요.</span></div>');
         return;
       }
       if (res.mode === 'split') {
