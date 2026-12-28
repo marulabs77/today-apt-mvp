@@ -35,6 +35,7 @@ import math
 import os
 import sys
 import time
+from collections import defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import urllib.error
 import urllib.parse
@@ -573,6 +574,112 @@ def _shift_date(as_of: date, days: int) -> str:
     return (as_of - timedelta(days=days)).isoformat()
 
 
+# --------------------------------------------------------------------------- #
+# 데일리 공개(최초 수집일 firstSeen) 판별
+# --------------------------------------------------------------------------- #
+# 국토교통부 실거래 API에는 공개일이 없고 계약일만 있다. 그래서 직전 스냅샷에는 없던
+# 거래가 이번 수집에서 새로 나타나면 그 수집일을 "데일리 공개일"로 본다.
+# 거래 객체에는 `fs`(firstSeen, YYYY-MM-DD)로 짧게 기록한다.
+def deal_match_key(apt_id: str, d: dict) -> tuple:
+    """거래 매칭 키: 같은 단지·계약일·가격·전용면적·층.
+    동 번호·거래유형은 API 정정으로 뒤늦게 채워질 수 있어 키에서 뺀다.
+    같은 키의 거래가 여러 건일 수 있으므로 개수가 아니라 멀티셋으로 맞춘다."""
+    return (
+        str(apt_id or ""),
+        str(d.get("date") or ""),
+        int(d.get("price") or 0),
+        round(float(d.get("area") or 0.0), 2),
+        int(d.get("floor") or 0),
+    )
+
+
+def load_previous_data(out_path: Path | None, split_dir: Path | None = None):
+    """직전 스냅샷에서 지역별 거래 키 → firstSeen 목록(deque)과 기준선을 아는 지역 집합을 만든다.
+    통합 data.json(out_path)을 먼저 읽고, 그 파일에 없는 지역은 분리 저장 regions/*.json에서 보완한다."""
+    prev: dict[str, dict[tuple, deque]] = {}
+    known: set[str] = set()
+    covered: set[str] = set()
+
+    def add_apts(apts, region_hint: str = "") -> None:
+        for apt in apts or []:
+            region = str(apt.get("region") or region_hint or str(apt.get("id") or "").split("-")[0])
+            if not region:
+                continue
+            known.add(region)
+            covered.add(region)
+            bucket = prev.setdefault(region, defaultdict(deque))
+            aid = apt.get("id") or apt.get("aptSeq") or ""
+            for d in apt.get("deals") or []:
+                if d.get("canceled"):
+                    continue
+                bucket[deal_match_key(aid, d)].append(str(d.get("fs") or ""))
+
+    out_done = False
+    if out_path and Path(out_path).is_file():
+        try:
+            with open(out_path, "r", encoding="utf-8") as f:
+                old = json.load(f)
+            for r in (old.get("meta") or {}).get("regions") or []:
+                code = str(r.get("code") or "")
+                if code:
+                    known.add(code)
+                    covered.add(code)
+            add_apts(old.get("apartments") or [])
+            out_done = True
+        except (OSError, ValueError) as e:
+            print(f"  ! 직전 통합 데이터를 읽지 못했습니다({out_path}): {e}", file=sys.stderr)
+    if split_dir:
+        regions_dir = Path(split_dir) / "regions"
+        if regions_dir.is_dir():
+            for fp in sorted(regions_dir.glob("*.json")):
+                code_hint = fp.stem
+                if code_hint in covered:
+                    continue  # 통합 파일에서 이미 읽은 지역
+                try:
+                    with open(fp, "r", encoding="utf-8") as f:
+                        payload = json.load(f)
+                except (OSError, ValueError):
+                    continue
+                reg = payload.get("region") or {}
+                code = str(reg.get("code") or code_hint)
+                known.add(code)
+                covered.add(code)
+                add_apts(payload.get("apartments") or [], code)
+    if not out_done and not covered:
+        return {}, set()
+    return prev, known
+
+
+def apply_first_seen(apartments: dict[str, dict], prev: dict | None = None,
+                     known_regions: set | None = None, today: str = "") -> dict:
+    """직전 스냅샷과 멀티셋으로 맞춰 새로 등장한 거래에만 fs=오늘을 붙이고, 기존 거래의 fs는 보존한다.
+    직전 스냅샷이 없는 지역(새로 추가된 지역)은 기준선으로 보고 아무 fs도 붙이지 않는다."""
+    prev = prev or {}
+    known = set(known_regions or ())
+    stats = {"newDeals": 0, "preserved": 0, "newRegions": [], "perRegion": {}}
+    for apt in apartments.values():
+        region = str(apt.get("region") or "")
+        if region not in known:
+            if region not in stats["newRegions"]:
+                stats["newRegions"].append(region)
+            continue
+        pq = prev.get(region) or {}
+        aid = apt.get("id") or apt.get("aptSeq") or ""
+        for d in apt.get("deals") or []:
+            q = pq.get(deal_match_key(aid, d))
+            if q:
+                fs = q.popleft()
+                if fs:
+                    d["fs"] = fs
+                    stats["preserved"] += 1
+            else:
+                d["fs"] = today
+                stats["newDeals"] += 1
+                stats["perRegion"][region] = stats["perRegion"].get(region, 0) + 1
+    stats["newRegions"].sort()
+    return stats
+
+
 def build_commentary(apt: dict, as_of: date, window_days: int = RECENT_WINDOW_DAYS) -> dict | None:
     """단지 하나의 대표 면적에 대해 규칙 기반 한국어 시장 코멘트 생성.
 
@@ -861,6 +968,7 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
         "sourceLabel": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가",
         "notice": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가 공개자료 (매일 수집 시 자동 반영)",
         "asOfDate": as_of.isoformat(),
+        "dailyDate": as_of.isoformat(),
         "generatedAt": now_kst,
         "recentWindowDays": RECENT_WINDOW_DAYS,
         "historyYears": HISTORY_YEARS,
@@ -891,8 +999,10 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
 # --------------------------------------------------------------------------- #
 # 지역별 분리 저장 (data/index.json + data/regions/{code}.json)
 # --------------------------------------------------------------------------- #
-def compute_region_stats(apts: list[dict], as_of: date, window_days: int = RECENT_WINDOW_DAYS) -> dict:
-    """지역 하나의 요약 통계. index.html의 prepare()와 같은 규칙으로 최근 N일 건수·신고가·급락을 센다."""
+def compute_region_stats(apts: list[dict], as_of: date, window_days: int = RECENT_WINDOW_DAYS,
+                         daily_date: str | None = None) -> dict:
+    """지역 하나의 요약 통계. index.html의 prepare()와 같은 규칙으로 최근 N일 건수·신고가·급락을 센다.
+    dailyDeals·dailyNewHigh는 최근 N일 목록 중 fs(최초 수집일)가 daily_date인 거래(와 그중 신고가)를 센다."""
     cut = _shift_date(as_of, window_days)
     deals_total = 0
     recent_deals = 0
@@ -900,6 +1010,8 @@ def compute_region_stats(apts: list[dict], as_of: date, window_days: int = RECEN
     rate_sum = 0.0
     new_high = 0
     drop = 0
+    daily_deals = 0
+    daily_new_high = 0
     for apt in apts:
         deals = apt.get("deals") or []
         deals_total += len(deals)
@@ -923,12 +1035,18 @@ def compute_region_stats(apts: list[dict], as_of: date, window_days: int = RECEN
                         new_high += 1
                     if d["price"] <= high * 0.9 + 1e-9:
                         drop += 1
+                    if daily_date and d.get("fs") == daily_date:
+                        daily_deals += 1
+                        if is_new_high:
+                            daily_new_high += 1
     return {
         "complexes": len(apts),
         "deals": deals_total,
         "recentDeals": recent_deals,
         "newHigh": new_high,
         "drop": drop,
+        "dailyDeals": daily_deals,
+        "dailyNewHigh": daily_new_high,
         "jeonseDeals": matched_deals,
         "avgJeonseRate": round(rate_sum / matched_deals, 1) if matched_deals else None,
     }
@@ -945,6 +1063,7 @@ def write_split(dataset: dict, split_dir: Path) -> dict:
     meta = dataset["meta"]
     as_of = date.fromisoformat(meta["asOfDate"])
     window_days = int(meta.get("recentWindowDays") or RECENT_WINDOW_DAYS)
+    daily_date = meta.get("dailyDate")
     by_region: dict[str, list[dict]] = {}
     for apt in dataset.get("apartments", []):
         by_region.setdefault(apt.get("region", ""), []).append(apt)
@@ -954,7 +1073,7 @@ def write_split(dataset: dict, split_dir: Path) -> dict:
     for region in meta.get("regions", []):
         code = region["code"]
         apts = by_region.get(code, [])
-        stats = compute_region_stats(apts, as_of, window_days)
+        stats = compute_region_stats(apts, as_of, window_days, daily_date)
         payload = {
             "schemaVersion": meta.get("schemaVersion", 2),
             "region": region,
@@ -992,6 +1111,8 @@ def write_split(dataset: dict, split_dir: Path) -> dict:
             "recentDeals": sum(r["stats"]["recentDeals"] for r in index_regions),
             "newHigh": sum(r["stats"]["newHigh"] for r in index_regions),
             "drop": sum(r["stats"]["drop"] for r in index_regions),
+            "dailyDeals": sum(r["stats"]["dailyDeals"] for r in index_regions),
+            "dailyNewHigh": sum(r["stats"]["dailyNewHigh"] for r in index_regions),
             "bytes": sum(r["stats"]["bytes"] for r in index_regions),
         },
     }
@@ -1093,6 +1214,8 @@ def run_self_test() -> int:
     jeonse = [j for j in (normalize_rent_item(r) for r in ritems) if j]
     assert len(jeonse) == 2, jeonse  # 월세(monthlyRent 80) 1건 제외
     assert {j["deposit"] for j in jeonse} == {150000, 145000}
+    # 데일리 공개(최초 수집일 fs): 12-15 거래에만 오늘 날짜를 붙여 통계에 잡히는지 확인
+    apts["11710-1234"]["deals"][0]["fs"] = "2026-12-22"
     ds2 = build_dataset(apts, date(2026, 12, 22), REGIONS, ["202612"], [], 1, canceled, "self-test",
                         rent_by_apt={"11710-1234": jeonse}, rent_stats={"jeonse": 2})
     a2 = ds2["apartments"][0]
@@ -1125,7 +1248,34 @@ def run_self_test() -> int:
         r11710 = next(r for r in idx["regions"] if r["code"] == "11710")
         assert r11710["stats"]["complexes"] == 1 and r11710["stats"]["deals"] == 3
         assert r11710["stats"]["jeonseDeals"] == 2 and r11710["stats"]["avgJeonseRate"] == a2["jeonseRate"]
+        assert r11710["stats"]["dailyDeals"] == 1 and r11710["stats"]["dailyNewHigh"] == 1, r11710["stats"]
+        assert idx["meta"]["dailyDate"] == "2026-12-22" and idx["totals"]["dailyDeals"] == 1
         assert idx["totals"]["regions"] == 83
+    # 최초 수집일(fs) 보존·멀티셋 매칭·새 지역 기준선 점검
+    with tempfile.TemporaryDirectory() as td:
+        prev_payload = {"meta": {"regions": [{"code": "11111"}]},
+                        "apartments": [{"id": "11111-1", "region": "11111", "deals": [
+                            {"date": "2026-12-01", "price": 100000, "area": 84.5, "floor": 3, "fs": "2026-12-20"},
+                            {"date": "2026-12-02", "price": 100000, "area": 84.5, "floor": 4}]}]}
+        prev_out = Path(td) / "data.json"
+        prev_out.write_text(json.dumps(prev_payload, ensure_ascii=False), encoding="utf-8")
+        pd_map, pk = load_previous_data(prev_out, None)
+        assert pk == {"11111"}
+        newapts = {
+            "11111-1": {"id": "11111-1", "region": "11111", "deals": [
+                {"date": "2026-12-01", "price": 100000, "area": 84.5, "floor": 3},  # 기존 → fs 보존
+                {"date": "2026-12-02", "price": 100000, "area": 84.5, "floor": 4},  # 기존(fs 없음) → 그대로
+                {"date": "2026-12-02", "price": 100000, "area": 84.5, "floor": 4},  # 같은 키 중복 1건 더 → 신규
+            ]},
+            "22222-9": {"id": "22222-9", "region": "22222", "deals": [
+                {"date": "2026-12-03", "price": 90000, "area": 59.0, "floor": 1},  # 새 지역 → 기준선
+            ]},
+        }
+        st_fs = apply_first_seen(newapts, pd_map, pk, "2026-12-22")
+        dd = newapts["11111-1"]["deals"]
+        assert dd[0].get("fs") == "2026-12-20" and "fs" not in dd[1] and dd[2].get("fs") == "2026-12-22"
+        assert "fs" not in newapts["22222-9"]["deals"][0]
+        assert st_fs["newDeals"] == 1 and st_fs["preserved"] == 1 and st_fs["newRegions"] == ["22222"]
     print("self-test OK")
     print("  - 파서: 4 item (해제 1건 제외 3건)")
     print("  - 코멘트[0]:", a["commentary"]["paragraphs"][0])
@@ -1210,10 +1360,23 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  참고: 5년 최고/최저가 계산에는 {HISTORY_YEARS * 12}개월이 필요합니다 (현재 {args.months}개월).",
               file=sys.stderr)
 
+    out_path = Path(args.out)
+    split_dir = Path(args.split_dir)
+    # 직전 스냅샷(기존 data.json / data/regions/*.json)을 먼저 읽어 두어 데일리 공개 판별에 쓴다.
+    prev_deals, prev_known = load_previous_data(out_path, None if args.no_split else split_dir)
+    if prev_known:
+        print(f"직전 스냅샷: {len(prev_known)}개 지역 거래와 비교해 새로 등장한 거래를 데일리 공개로 기록합니다")
+    else:
+        print("직전 스냅샷 없음: 이번 수집분은 기준선으로만 기록합니다(오늘 신규 태깅 없음)")
+
     t0 = time.time()
     collected = collect(regions, months, args.base_url, service_key,
                         args.num_rows, args.max_pages, args.delay, args.verbose,
                         workers=args.workers)
+    # 기존 거래의 fs(최초 수집일)는 보존하고, 새로 등장한 거래에만 오늘 날짜를 부여
+    fs_stats = apply_first_seen(collected["apartments"], prev_deals, prev_known, as_of.isoformat())
+    print(f"데일리 공개({as_of.isoformat()}): 신규 {fs_stats['newDeals']}건 · 기존 fs 보존 {fs_stats['preserved']}건"
+          + (f" · 직전 스냅샷 없는 새 지역 {len(fs_stats['newRegions'])}개는 기준선 처리" if fs_stats['newRegions'] else ""))
     rent_by_apt: dict[str, list[dict]] = {}
     rent_stats: dict = {}
     if not args.no_rent:
@@ -1228,16 +1391,16 @@ def main(argv: list[str] | None = None) -> int:
                             rent_by_apt=rent_by_apt, rent_stats=rent_stats,
                             rent_base_url=args.rent_base_url)
 
-    out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(dataset, f, ensure_ascii=False, separators=(",", ":"))
 
     elapsed = time.time() - t0
     if not args.no_split:
-        idx = write_split(dataset, Path(args.split_dir))
+        idx = write_split(dataset, split_dir)
         t = idx["totals"]
-        print(f"분리 저장: {args.split_dir}/index.json + regions/*.json ({t['regions']}개 지역 · {t['bytes']:,}바이트)")
+        print(f"분리 저장: {args.split_dir}/index.json + regions/*.json ({t['regions']}개 지역 · {t['bytes']:,}바이트 · "
+              f"오늘 공개 {t.get('dailyDeals', 0)}건·신고가 {t.get('dailyNewHigh', 0)}건)")
     else:
         print(f"분리 저장 생략 (--no-split) · data.json {out_path.stat().st_size:,}바이트")
 
