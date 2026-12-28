@@ -262,6 +262,9 @@ button.metric.m-down.is-active .m-tap{background:var(--down)}
 .deal-price .p-go{font-size:11px;color:var(--blue2);font-weight:700;margin-top:2px}
 .empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:34px 16px;text-align:center;color:var(--muted);font-size:13.5px}
 .empty b{display:block;color:var(--ink);font-size:14.5px;margin-bottom:4px}
+.list-more{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border:1.5px dashed var(--blue-line);border-radius:14px;background:#f8fafc;color:var(--blue);font-size:13.5px;font-weight:800;cursor:pointer;transition:border-color .15s,background .15s}
+.list-more:hover{border-color:var(--blue2);background:var(--blue-soft)}
+.list-more:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
 
 /* ---------- detail view ---------- */
 .back-link{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--ink2);margin:16px 0 10px;padding:6px 10px;border-radius:9px;border:1px solid var(--line);background:var(--card)}
@@ -601,6 +604,11 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   var ui = { openDd: null, smallOpen: false, regionScroll: 0, areaScroll: 0 };
   var AREA_PYEONG_MIN = 59; // 24평형 기준 전용면적(59㎡) 이상을 기본 표시
   var DATA = null, META = null, APTS = [], APT_BY_ID = {}, TODAY_DEALS = [];
+  var PAGE_SIZE = 50;                       // 목록에 한 번에 렌더링할 건수(더 보기 클릭 시 50건씩 추가)
+  var listLimit = PAGE_SIZE;                // 현재까지 렌더링한 건수
+  var searchTimer = null;                   // 검색 입력 디바운스 타이머
+  var ddSig = { region: '', area: '', badge: '' };   // 드롭다운·배지 칩 내용 서명(같으면 DOM 재생성 생략)
+  var REGION_CACHE = {}, PREP_BY_REGION = {};        // 지역 정보 캐시 · 지역별 준비(prepareApt) 결과 캐시
   // ---------- 지역별 분리 로딩 (data/index.json + data/regions/{code}.json) ----------
   var INDEX = null, INDEX_REGIONS = [], REGION_STATS = {};
   var REGION_APTS = {}, REGION_LOADED = {}, REGION_LOADING = {}, REGION_FAILED = {};
@@ -655,9 +663,15 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     return '<b class="flat">0.0</b>';
   }
   function regionInfo(code) {
+    var hit = REGION_CACHE[code];
+    if (hit) return hit;
     var list = (META && META.regions && META.regions.length ? META.regions : REGION_FALLBACK);
-    for (var i = 0; i < list.length; i++) if (list[i].code === code) return list[i];
-    return { code: code, name: code, short: code, city: '' };
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].code === code) { REGION_CACHE[code] = list[i]; return list[i]; }
+    }
+    var miss = { code: code, name: code, short: code, city: '' };
+    REGION_CACHE[code] = miss;
+    return miss;
   }
   function regionLabel(code) { return code === 'all' ? '전체' : regionInfo(code).name; }
   function shortRegion(code) { return regionInfo(code).short; }
@@ -832,17 +846,21 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     });
   }
   function rebuildData() {
-    // 지금까지 받아 둔 지역들의 단지 배열을 합쳐 파생 지표(prepare)를 다시 계산한다.
-    var all = [];
+    // 새로 받은 지역의 단지들만 파생 지표(prepareApt)를 계산해 캐시(PREP_BY_REGION)에 넣고 합친다.
+    // 이미 준비한 지역은 다시 계산하지 않으므로 지역을 추가로 불러올 때 훨씬 빠르다.
+    if (LEGACY_FULL) { preparedRegionCount = loadedRegionCount(); return; }
+    var added = false;
     regionList().forEach(function (r) {
-      if (REGION_LOADED[r.code] && REGION_APTS[r.code]) {
-        var arr = REGION_APTS[r.code];
-        for (var i = 0; i < arr.length; i++) all.push(arr[i]);
+      if (REGION_LOADED[r.code] && REGION_APTS[r.code] && !PREP_BY_REGION[r.code]) {
+        var bucket = { apts: [], todayDeals: [] };
+        pushPrepared(bucket, REGION_APTS[r.code]);
+        PREP_BY_REGION[r.code] = bucket;
+        added = true;
       }
     });
-    DATA = { meta: (INDEX && INDEX.meta) || (DATA && DATA.meta) || {}, apartments: all };
+    if (added) assemblePrepared();
+    DATA = { meta: (INDEX && INDEX.meta) || (DATA && DATA.meta) || {}, apartments: [] };
     preparedRegionCount = loadedRegionCount();
-    prepare(DATA);
   }
   function activateSelection() {
     if (LEGACY_FULL) { renderToday(); return Promise.resolve(); }
@@ -930,7 +948,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   }
 
   // ---------- data prep ----------
-  function prepare(data) {
+  function setMetaCuts(data) {
     META = data.meta || {};
     META.regions = (META.regions && META.regions.length) ? META.regions : REGION_FALLBACK;
     var asOf = META.asOfDate || ymdOf(new Date());
@@ -941,100 +959,147 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     cut3m = shiftDays(asOf, -91);
     cut6m = shiftDays(asOf, -182);
     cut5y = shiftDays(asOf, -(365 * META.historyYears + 1));
+    REGION_CACHE = {};
+  }
 
+  // 단지 1곳의 원본 데이터를 파생 지표까지 계산한 객체로 만든다. 거래가 없으면 null.
+  function prepareApt(raw) {
+    var apt = {
+      id: raw.id, aptSeq: raw.aptSeq || '', name: raw.name, region: raw.region,
+      lawdCode: raw.lawdCode || '', district: raw.district || '',
+      dong: raw.dong || '', buildYear: raw.buildYear || 0,
+      households: raw.households || 0, commentary: raw.commentary || null,
+      jeonseByBucket: raw.jeonseByBucket || null,
+      jeonseRate: raw.jeonseRate == null ? null : Number(raw.jeonseRate),
+      jeonseRateBucket: raw.jeonseRateBucket == null ? null : Number(raw.jeonseRateBucket),
+      deals: [], byBucket: new Map(), bucketStats: new Map(), buckets: []
+    };
+    var deals = (raw.deals || []).filter(function (d) {
+      return !d.canceled && d.date <= META.asOfDate && d.date >= cut5y;
+    }).map(function (d) {
+      return {
+        date: d.date, price: Number(d.price), area: Number(d.area),
+        floor: d.floor == null ? 0 : Number(d.floor), dong: d.dong || '',
+        dealingGbn: d.dealingGbn || '', bucket: Math.floor(Number(d.area)), apt: apt,
+        jeonseRate: d.jeonseRate == null ? null : Number(d.jeonseRate),
+        jeonseAvg: d.jeonseAvg == null ? null : Number(d.jeonseAvg),
+        jeonseCount: d.jeonseCount == null ? null : Number(d.jeonseCount),
+        jeonseLatest: d.jeonseLatest == null ? null : Number(d.jeonseLatest),
+        jeonseDate: d.jeonseDate || ''
+      };
+    }).sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return a.price - b.price;
+    });
+
+    deals.forEach(function (d) {
+      if (!apt.byBucket.has(d.bucket)) apt.byBucket.set(d.bucket, []);
+      apt.byBucket.get(d.bucket).push(d);
+    });
+
+    apt.buckets = Array.from(apt.byBucket.keys()).sort(function (a, b) {
+      return apt.byBucket.get(b).length - apt.byBucket.get(a).length || a - b;
+    });
+
+    apt.buckets.forEach(function (b) {
+      var list = apt.byBucket.get(b);
+      var prev = null, runHigh = null;
+      list.forEach(function (d) {
+        d.prevPrice = prev ? prev.price : null;
+        d.changePrevPct = prev ? (d.price / prev.price - 1) * 100 : null;
+        d.isNewHigh = runHigh !== null && d.price > runHigh;
+        prev = d;
+        runHigh = runHigh === null ? d.price : Math.max(runHigh, d.price);
+      });
+      var high = -Infinity, low = Infinity, highDeal = null, lowDeal = null, sum = 0;
+      list.forEach(function (d) {
+        sum += d.price;
+        if (d.price > high) { high = d.price; highDeal = d; }
+        if (d.price < low) { low = d.price; lowDeal = d; }
+      });
+      list.forEach(function (d) {
+        d.high5 = high; d.low5 = low;
+        d.vsHighPct = (d.price / high - 1) * 100;
+        d.vsLowPct = (d.price / low - 1) * 100;
+        d.isDrop = d.price <= high * 0.9 + 1e-9;
+      });
+      var r3 = list.filter(function (d) { return d.date >= cut3m; });
+      var p3 = list.filter(function (d) { return d.date >= cut6m && d.date < cut3m; });
+      var sumR3 = r3.reduce(function (s, d) { return s + d.price; }, 0);
+      var sumP3 = p3.reduce(function (s, d) { return s + d.price; }, 0);
+      var st = {
+        bucket: b, list: list, count: list.length, high: high, low: low,
+        highDate: highDeal.date, lowDate: lowDeal.date,
+        avg: sum / list.length, latest: list[list.length - 1],
+        recent3: { count: r3.length, avg: r3.length ? sumR3 / r3.length : null },
+        prev3: { count: p3.length, avg: p3.length ? sumP3 / p3.length : null },
+        newHighRecent: list.filter(function (d) { return d.isNewHigh && d.date >= cutWindow; }).length,
+        jeonse: (apt.jeonseByBucket && apt.jeonseByBucket[String(b)]) || null
+      };
+      list.forEach(function (d) { d.recent3Count = r3.length; d.bucketStats = st; });
+      apt.bucketStats.set(b, st);
+    });
+
+    apt.deals = deals;
+    if (!deals.length) return null;
+    // 검색용 문자열을 미리 만들어 둔다 (기존 filter 안에서 매번 조립하던 문자열과 동일)
+    apt.searchKey = (apt.name + ' ' + apt.dong + ' ' + (apt.district || '') + ' ' + regionInfo(apt.region).name).toLowerCase().replace(/\s+/g, '');
+    return apt;
+  }
+
+  function pushPrepared(bucket, rawList) {
+    for (var i = 0; i < rawList.length; i++) {
+      var apt = prepareApt(rawList[i]);
+      if (!apt) continue;
+      bucket.apts.push(apt);
+      for (var j = 0; j < apt.deals.length; j++) {
+        var d = apt.deals[j];
+        if (d.date >= cutWindow) bucket.todayDeals.push(d);
+      }
+    }
+  }
+
+  function assemblePrepared() {
     APTS = [];
     APT_BY_ID = {};
     TODAY_DEALS = [];
-
-    (data.apartments || []).forEach(function (raw) {
-      var apt = {
-        id: raw.id, aptSeq: raw.aptSeq || '', name: raw.name, region: raw.region,
-        lawdCode: raw.lawdCode || '', district: raw.district || '',
-        dong: raw.dong || '', buildYear: raw.buildYear || 0,
-        households: raw.households || 0, commentary: raw.commentary || null,
-        jeonseByBucket: raw.jeonseByBucket || null,
-        jeonseRate: raw.jeonseRate == null ? null : Number(raw.jeonseRate),
-        jeonseRateBucket: raw.jeonseRateBucket == null ? null : Number(raw.jeonseRateBucket),
-        deals: [], byBucket: new Map(), bucketStats: new Map(), buckets: []
-      };
-      var deals = (raw.deals || []).filter(function (d) {
-        return !d.canceled && d.date <= asOf && d.date >= cut5y;
-      }).map(function (d) {
-        return {
-          date: d.date, price: Number(d.price), area: Number(d.area),
-          floor: d.floor == null ? 0 : Number(d.floor), dong: d.dong || '',
-          dealingGbn: d.dealingGbn || '', bucket: Math.floor(Number(d.area)), apt: apt,
-          jeonseRate: d.jeonseRate == null ? null : Number(d.jeonseRate),
-          jeonseAvg: d.jeonseAvg == null ? null : Number(d.jeonseAvg),
-          jeonseCount: d.jeonseCount == null ? null : Number(d.jeonseCount),
-          jeonseLatest: d.jeonseLatest == null ? null : Number(d.jeonseLatest),
-          jeonseDate: d.jeonseDate || ''
-        };
-      }).sort(function (a, b) {
-        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-        return a.price - b.price;
-      });
-
-      deals.forEach(function (d) {
-        if (!apt.byBucket.has(d.bucket)) apt.byBucket.set(d.bucket, []);
-        apt.byBucket.get(d.bucket).push(d);
-      });
-
-      apt.buckets = Array.from(apt.byBucket.keys()).sort(function (a, b) {
-        return apt.byBucket.get(b).length - apt.byBucket.get(a).length || a - b;
-      });
-
-      apt.buckets.forEach(function (b) {
-        var list = apt.byBucket.get(b);
-        var prev = null, runHigh = null;
-        list.forEach(function (d) {
-          d.prevPrice = prev ? prev.price : null;
-          d.changePrevPct = prev ? (d.price / prev.price - 1) * 100 : null;
-          d.isNewHigh = runHigh !== null && d.price > runHigh;
-          prev = d;
-          runHigh = runHigh === null ? d.price : Math.max(runHigh, d.price);
-        });
-        var high = -Infinity, low = Infinity, highDeal = null, lowDeal = null, sum = 0;
-        list.forEach(function (d) {
-          sum += d.price;
-          if (d.price > high) { high = d.price; highDeal = d; }
-          if (d.price < low) { low = d.price; lowDeal = d; }
-        });
-        list.forEach(function (d) {
-          d.high5 = high; d.low5 = low;
-          d.vsHighPct = (d.price / high - 1) * 100;
-          d.vsLowPct = (d.price / low - 1) * 100;
-          d.isDrop = d.price <= high * 0.9 + 1e-9;
-        });
-        var r3 = list.filter(function (d) { return d.date >= cut3m; });
-        var p3 = list.filter(function (d) { return d.date >= cut6m && d.date < cut3m; });
-        var sumR3 = r3.reduce(function (s, d) { return s + d.price; }, 0);
-        var sumP3 = p3.reduce(function (s, d) { return s + d.price; }, 0);
-        var st = {
-          bucket: b, list: list, count: list.length, high: high, low: low,
-          highDate: highDeal.date, lowDate: lowDeal.date,
-          avg: sum / list.length, latest: list[list.length - 1],
-          recent3: { count: r3.length, avg: r3.length ? sumR3 / r3.length : null },
-          prev3: { count: p3.length, avg: p3.length ? sumP3 / p3.length : null },
-          newHighRecent: list.filter(function (d) { return d.isNewHigh && d.date >= cutWindow; }).length,
-          jeonse: (apt.jeonseByBucket && apt.jeonseByBucket[String(b)]) || null
-        };
-        list.forEach(function (d) { d.recent3Count = r3.length; d.bucketStats = st; });
-        apt.bucketStats.set(b, st);
-      });
-
-      apt.deals = deals;
-      if (deals.length) {
-        APTS.push(apt);
-        APT_BY_ID[apt.id] = apt;
-        deals.forEach(function (d) { if (d.date >= cutWindow) TODAY_DEALS.push(d); });
-      }
+    regionList().forEach(function (r) {
+      var p = PREP_BY_REGION[r.code];
+      if (!p) return;
+      for (var i = 0; i < p.apts.length; i++) { APTS.push(p.apts[i]); APT_BY_ID[p.apts[i].id] = p.apts[i]; }
+      for (var j = 0; j < p.todayDeals.length; j++) TODAY_DEALS.push(p.todayDeals[j]);
     });
+    sortTodayDeals();
+  }
 
+  function sortTodayDeals() {
     TODAY_DEALS.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? 1 : -1;
       return b.price - a.price;
     });
+  }
+
+  function prepare(data) {
+    setMetaCuts(data);
+    PREP_BY_REGION = {};
+    APTS = [];
+    APT_BY_ID = {};
+    TODAY_DEALS = [];
+    (data.apartments || []).forEach(function (raw) {
+      var apt = prepareApt(raw);
+      if (!apt) return;
+      APTS.push(apt);
+      APT_BY_ID[apt.id] = apt;
+      var code = apt.region || '';
+      var bucket = PREP_BY_REGION[code];
+      if (!bucket) bucket = PREP_BY_REGION[code] = { apts: [], todayDeals: [] };
+      bucket.apts.push(apt);
+      for (var j = 0; j < apt.deals.length; j++) {
+        var d = apt.deals[j];
+        if (d.date >= cutWindow) { TODAY_DEALS.push(d); bucket.todayDeals.push(d); }
+      }
+    });
+    sortTodayDeals();
   }
 
   function defaultBucket(apt) {
@@ -1051,7 +1116,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function todayDealsFor(regions) {
     // regions: [] (= 전체) 또는 선택된 지역 코드 배열
     if (!regions || !regions.length) return TODAY_DEALS;
-    return TODAY_DEALS.filter(function (d) { return regions.indexOf(d.apt.region) >= 0; });
+    var pick = {};
+    for (var i = 0; i < regions.length; i++) pick[regions[i]] = true;
+    return TODAY_DEALS.filter(function (d) { return pick[d.apt.region]; });
   }
 
   function buildRegionShareText(regions, listOverride) {
@@ -1316,6 +1383,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function complexCardHtml(g) {
     var apt = g.apt;
     var latest = g.latest;
+    var areaLbl = aptAreaLabel(apt);
     var badges = '';
     if (g.newHighCount > 0) badges += '<span class="badge badge-new">▲ 신고가 ' + g.newHighCount + '건</span>';
     if (g.dropCount > 0) badges += '<span class="badge badge-drop">▼ 급락 ' + g.dropCount + '건</span>';
@@ -1326,9 +1394,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     }
     var vsHiCls = latest.vsHighPct > 0.0001 ? 'up' : (latest.vsHighPct < -0.0001 ? 'down' : 'flat');
     var href = '#apt/' + encodeURIComponent(apt.id) + '?area=' + latest.bucket;
-    return '<div class="deal cx-card" role="link" tabindex="0" data-cx-href="' + esc(href) + '" aria-label="' + esc(aptAreaLabel(apt) + ' ' + apt.dong + ' ' + apt.name + ' 단지 상세 보기') + '">' +
+    return '<div class="deal cx-card" role="link" tabindex="0" data-cx-href="' + esc(href) + '" aria-label="' + esc(areaLbl + ' ' + apt.dong + ' ' + apt.name + ' 단지 상세 보기') + '">' +
       '<div class="deal-main">' +
-        '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + favBtnHtml(apt.id) + '</div>' +
+        '<div class="deal-top"><span class="tag-region">' + esc(areaLbl) + ' · ' + esc(apt.dong) + '</span>' + badges + favBtnHtml(apt.id) + '</div>' +
         '<div class="deal-name">' + esc(apt.name) + '<span class="cx-count">총 ' + g.deals.length + '건</span></div>' +
         '<div class="deal-stats">' +
           '<span>최근 거래 <b>' + latest.area + '㎡</b> · ' + latest.floor + '층 · ' + dotDate(latest.date) + '</span>' +
@@ -1339,6 +1407,10 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       '</div>' +
       '<div class="deal-price"><div class="p-main num">' + priceShort(latest.price) + '</div><div class="p-sub">최신 거래가 · ' + latest.area + '㎡</div><div class="p-go">단지 상세 ›</div></div>' +
     '</div>';
+  }
+  // 목록 하단 '더 보기' 버튼 — 남은 건수(단지별 묶어보기는 곳)를 표시하고 PAGE_SIZE개씩 추가
+  function moreBtnHtml(remaining, unit) {
+    return '<button type="button" class="list-more" id="listMoreBtn" data-list-more="1">더 보기 (남은 ' + num(remaining) + unit + ')</button>';
   }
   function emptyStateHtml(favN) {
     if (state.favOnly && favN === 0) {
@@ -1374,14 +1446,19 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     return s;
   }
 
-  function renderToday() {
+  function renderToday(keepLimit) {
+    if (!keepLimit) {
+      // 필터·검색·정렬·보기모드·지역 변경 등이 있으면 목록을 다시 50건부터 보여 준다
+      listLimit = PAGE_SIZE;
+      if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
+    }
     var asOf = META.asOfDate;
     $('#asOfLabel').innerHTML = '기준일 <b>' + esc(dashDate(asOf)) + '</b>';
 
-    // 다시 그리기 전에 드롭다운 본문 스크롤 위치를 기억
-    var prevRBody = document.querySelector('#regionDdPanel .dd-body');
+    // 다시 그리기 전에 드롭다운 본문 스크롤 위치를 기억 (패널이 열려 있고 내용이 바뀔 때만 복원한다)
+    var prevRBody = ui.openDd === 'region' ? document.querySelector('#regionDdPanel .dd-body') : null;
     if (prevRBody) ui.regionScroll = prevRBody.scrollTop;
-    var prevABody = document.querySelector('#areaDdPanel .dd-body');
+    var prevABody = ui.openDd === 'area' ? document.querySelector('#areaDdPanel .dd-body') : null;
     if (prevABody) ui.areaScroll = prevABody.scrollTop;
 
     // region dropdown — 지역별 최근 N일 거래 건수는 data/index.json 요약 통계를 쓴다(아직 안 받은 지역도 건수 표시)
@@ -1411,24 +1488,31 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     });
     var rPanel = $('#regionDdPanel');
     rPanel.classList.toggle('hidden', ui.openDd !== 'region');
-    function regionItemHtml(r) {
-      var on = state.regions.indexOf(r.code) >= 0;
-      return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-region="' + esc(r.code) + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + esc(r.name) + '</span><span class="dd-item-n">' + (counts[r.code] || 0) + '</span></label>';
+    // 드롭다운 내용(시·도·선택 지역·지역별 건수)이 그대로면 패널 DOM을 다시 만들지 않는다
+    var rCountSig = [];
+    for (var rci = 0; rci < regs.length; rci++) rCountSig.push(regs[rci].code + ':' + (counts[regs[rci].code] || 0));
+    var rSig = citySel + '|' + state.regions.join(',') + '|' + rCountSig.join(',');
+    if (ddSig.region !== rSig) {
+      ddSig.region = rSig;
+      var regionItemHtml = function (r) {
+        var on = state.regions.indexOf(r.code) >= 0;
+        return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-region="' + esc(r.code) + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + esc(r.name) + '</span><span class="dd-item-n">' + (counts[r.code] || 0) + '</span></label>';
+      };
+      var rHtml = '<div class="dd-body">';
+      rHtml += '<label class="dd-item dd-all' + (allRegionsOn ? ' on' : '') + '"><input type="checkbox" data-region="all"' + (allRegionsOn ? ' checked' : '') + '><span class="dd-item-main">' + (citySel === 'all' ? '전체' : esc(citySel) + ' 전체') + '</span><span class="dd-item-n">' + scopedDealCount + '</span></label>';
+      if (citySel === 'all') {
+        cityList().forEach(function (c) {
+          rHtml += '<div class="dd-group">' + esc(c) + '</div>';
+          regs.filter(function (r) { return r.city === c; }).forEach(function (r) { rHtml += regionItemHtml(r); });
+        });
+      } else {
+        scopedRegs.forEach(function (r) { rHtml += regionItemHtml(r); });
+      }
+      rHtml += '</div>' +
+        '<div class="dd-foot"><span class="dd-foot-note">체크하면 바로 적용됩니다</span><button type="button" class="dd-btn-sm" data-dd-close="region">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="region">적용</button></div>';
+      rPanel.innerHTML = rHtml;
+      if (ui.openDd === 'region') { var rBody = rPanel.querySelector('.dd-body'); if (rBody) rBody.scrollTop = ui.regionScroll; }
     }
-    var rHtml = '<div class="dd-body">';
-    rHtml += '<label class="dd-item dd-all' + (allRegionsOn ? ' on' : '') + '"><input type="checkbox" data-region="all"' + (allRegionsOn ? ' checked' : '') + '><span class="dd-item-main">' + (citySel === 'all' ? '전체' : esc(citySel) + ' 전체') + '</span><span class="dd-item-n">' + scopedDealCount + '</span></label>';
-    if (citySel === 'all') {
-      cityList().forEach(function (c) {
-        rHtml += '<div class="dd-group">' + esc(c) + '</div>';
-        regs.filter(function (r) { return r.city === c; }).forEach(function (r) { rHtml += regionItemHtml(r); });
-      });
-    } else {
-      scopedRegs.forEach(function (r) { rHtml += regionItemHtml(r); });
-    }
-    rHtml += '</div>' +
-      '<div class="dd-foot"><span class="dd-foot-note">체크하면 바로 적용됩니다</span><button type="button" class="dd-btn-sm" data-dd-close="region">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="region">적용</button></div>';
-    rPanel.innerHTML = rHtml;
-    if (ui.openDd === 'region') { var rBody = rPanel.querySelector('.dd-body'); if (rBody) rBody.scrollTop = ui.regionScroll; }
 
     var regionDeals = todayDealsFor(effRegions());
 
@@ -1498,49 +1582,50 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     $('#areaDdLabel').textContent = areaDdLabel(state.buckets);
     var aPanel = $('#areaDdPanel');
     aPanel.classList.toggle('hidden', ui.openDd !== 'area');
-    function areaItemHtml(b) {
-      var on = state.buckets.indexOf(b) >= 0;
-      return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-bucket="' + b + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + b + '㎡ <small>(약 ' + pyeongOf(b) + '평)</small></span><span class="dd-item-n">' + bucketCounts[b] + '</span></label>';
-    }
-    var aHtml = '<div class="dd-body">';
-    aHtml += '<label class="dd-item dd-all' + (bucketAllOn ? ' on' : '') + '"><input type="checkbox" data-bucket="all"' + (bucketAllOn ? ' checked' : '') + '><span class="dd-item-main">전체 면적</span><span class="dd-item-n">' + regionDeals.length + '</span></label>';
-    bigKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
-    if (smallKeys.length) {
-      aHtml += '<button type="button" class="dd-more" id="areaSmallToggle" aria-expanded="' + (ui.smallOpen ? 'true' : 'false') + '" aria-controls="areaSmallList">' +
-        (ui.smallOpen ? '소형 평수 접기' : '소형 평수 더보기') + ' (24평 미만 · 59㎡ 미만, ' + smallKeys.length + '개) <span class="dd-more-caret" aria-hidden="true">' + (ui.smallOpen ? '▴' : '▾') + '</span></button>';
-      if (ui.smallOpen) {
-        aHtml += '<div class="dd-small-list" id="areaSmallList">';
-        smallKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
-        aHtml += '</div>';
+    // 면적 드롭다운 내용(지역·선택 면적·면적별 건수·소형 펼침 상태)이 그대로면 패널 DOM을 다시 만들지 않는다
+    var aCountSig = bucketKeys.map(function (b) { return b + ':' + bucketCounts[b]; }).join(',');
+    var aSig = state.regions.join(',') + '|' + state.city + '|' + state.buckets.join(',') + '|' + (ui.smallOpen ? 1 : 0) + '|' + regionDeals.length + '|' + aCountSig;
+    if (ddSig.area !== aSig) {
+      ddSig.area = aSig;
+      var areaItemHtml = function (b) {
+        var on = state.buckets.indexOf(b) >= 0;
+        return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-bucket="' + b + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + b + '㎡ <small>(약 ' + pyeongOf(b) + '평)</small></span><span class="dd-item-n">' + bucketCounts[b] + '</span></label>';
+      };
+      var aHtml = '<div class="dd-body">';
+      aHtml += '<label class="dd-item dd-all' + (bucketAllOn ? ' on' : '') + '"><input type="checkbox" data-bucket="all"' + (bucketAllOn ? ' checked' : '') + '><span class="dd-item-main">전체 면적</span><span class="dd-item-n">' + regionDeals.length + '</span></label>';
+      bigKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
+      if (smallKeys.length) {
+        aHtml += '<button type="button" class="dd-more" id="areaSmallToggle" aria-expanded="' + (ui.smallOpen ? 'true' : 'false') + '" aria-controls="areaSmallList">' +
+          (ui.smallOpen ? '소형 평수 접기' : '소형 평수 더보기') + ' (24평 미만 · 59㎡ 미만, ' + smallKeys.length + '개) <span class="dd-more-caret" aria-hidden="true">' + (ui.smallOpen ? '▴' : '▾') + '</span></button>';
+        if (ui.smallOpen) {
+          aHtml += '<div class="dd-small-list" id="areaSmallList">';
+          smallKeys.forEach(function (b) { aHtml += areaItemHtml(b); });
+          aHtml += '</div>';
+        }
       }
+      aHtml += '</div>' +
+        '<div class="dd-foot"><span class="dd-foot-note">24평형(59㎡) 이상 표시 · 체크하면 바로 적용</span><button type="button" class="dd-btn-sm" data-dd-close="area">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="area">적용</button></div>';
+      aPanel.innerHTML = aHtml;
+      if (ui.openDd === 'area') { var aBody = aPanel.querySelector('.dd-body'); if (aBody) aBody.scrollTop = ui.areaScroll; }
     }
-    aHtml += '</div>' +
-      '<div class="dd-foot"><span class="dd-foot-note">24평형(59㎡) 이상 표시 · 체크하면 바로 적용</span><button type="button" class="dd-btn-sm" data-dd-close="area">닫기</button><button type="button" class="dd-btn-sm dd-apply" data-dd-close="area">적용</button></div>';
-    aPanel.innerHTML = aHtml;
-    if (ui.openDd === 'area') { var aBody = aPanel.querySelector('.dd-body'); if (aBody) aBody.scrollTop = ui.areaScroll; }
 
-    // badge chips
-    var bHtml = '<span class="filter-label">배지</span>';
-    bHtml += '<button type="button" class="chip' + (state.badge === 'all' ? ' active' : '') + '" data-badge="all" aria-pressed="' + badgeIs('all') + '">전체 <small>' + filteredDeals.length + '</small></button>';
-    bHtml += '<button type="button" class="chip chip-new' + (state.badge === 'newhigh' ? ' active' : '') + '" data-badge="newhigh">▲ 신고가 <small>' + nhN + '</small></button>';
-    bHtml += '<button type="button" class="chip chip-drop' + (state.badge === 'drop' ? ' active' : '') + '" data-badge="drop">▼ 급락(-10%↓) <small>' + drN + '</small></button>';
-    $('#badgeChips').innerHTML = bHtml;
-    Array.prototype.forEach.call(document.querySelectorAll('#badgeChips .chip'), function (chip) {
-      chip.addEventListener('click', function () {
-        state.badge = chip.getAttribute('data-badge');
-        renderToday();
-      });
-    });
+    // badge chips — 내용이 그대로면 다시 만들지 않는다(클릭은 #badgeChips delegated 처리)
+    var bSig = state.badge + '|' + filteredDeals.length + '|' + nhN + '|' + drN;
+    if (ddSig.badge !== bSig) {
+      ddSig.badge = bSig;
+      var bHtml = '<span class="filter-label">배지</span>';
+      bHtml += '<button type="button" class="chip' + (state.badge === 'all' ? ' active' : '') + '" data-badge="all" aria-pressed="' + badgeIs('all') + '">전체 <small>' + filteredDeals.length + '</small></button>';
+      bHtml += '<button type="button" class="chip chip-new' + (state.badge === 'newhigh' ? ' active' : '') + '" data-badge="newhigh">▲ 신고가 <small>' + nhN + '</small></button>';
+      bHtml += '<button type="button" class="chip chip-drop' + (state.badge === 'drop' ? ' active' : '') + '" data-badge="drop">▼ 급락(-10%↓) <small>' + drN + '</small></button>';
+      $('#badgeChips').innerHTML = bHtml;
+    }
 
     // filter list
     var q = (state.query || '').trim().toLowerCase().replace(/\s+/g, '');
     var list = filteredDeals.filter(function (d) {
       if (state.badge === 'newhigh' && !d.isNewHigh) return false;
       if (state.badge === 'drop' && !d.isDrop) return false;
-      if (q) {
-        var hay = (d.apt.name + ' ' + d.apt.dong + ' ' + (d.apt.district || '') + ' ' + regionInfo(d.apt.region).name).toLowerCase().replace(/\s+/g, '');
-        if (hay.indexOf(q) === -1) return false;
-      }
+      if (q && d.apt.searchKey.indexOf(q) === -1) return false;
       return true;
     });
     lastVisibleDeals = list;
@@ -1561,8 +1646,11 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     if (complexMode) {
       var sortedGroups = sortComplexGroups(groupDealsByComplex(list), state.sort);
+      var shownGroups = sortedGroups.slice(0, listLimit);
       $('#listHeadText').innerHTML = '단지 목록 <b id="listCount">' + sortedGroups.length + '</b>곳 · 거래 ' + list.length + '건';
-      $('#dealList').innerHTML = sortedGroups.map(complexCardHtml).join('');
+      var cxHtml = shownGroups.map(complexCardHtml).join('');
+      if (sortedGroups.length > shownGroups.length) cxHtml += moreBtnHtml(sortedGroups.length - shownGroups.length, '곳');
+      $('#dealList').innerHTML = cxHtml;
       return;
     }
 
@@ -1570,41 +1658,45 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     if (state.sort === 'price') list = list.slice().sort(function (a, b) { return b.price - a.price; });
     else if (state.sort === 'change') list = list.slice().sort(function (a, b) { return (b.changePrevPct == null ? -999 : b.changePrevPct) - (a.changePrevPct == null ? -999 : a.changePrevPct); });
 
-    var html = list.map(function (d) {
-      var apt = d.apt;
-      var ri = regionInfo(apt.region);
-      var badges = '';
-      if (d.isNewHigh) badges += '<span class="badge badge-new">▲ 신고가</span>';
-      if (d.isDrop) badges += '<span class="badge badge-drop">▼ 급락(-10%↓)</span>';
-      var jsBadge = jeonseBadgeHtml(d.jeonseRate);
-      var prevTxt;
-      if (d.prevPrice == null) prevTxt = '직전 거래 없음';
-      else {
-        var diff = d.price - d.prevPrice;
-        var arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '–');
-        var cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
-        prevTxt = '직전 ' + priceShort(d.prevPrice) + ' 대비 <b class="' + cls + '">' + arrow + ' ' + num(Math.abs(Math.round(diff))) + '만 (' + signedPct(d.changePrevPct) + ')</b>';
-      }
-      var vsHiCls = d.vsHighPct > 0.0001 ? 'up' : (d.vsHighPct < -0.0001 ? 'down' : 'flat');
-      var hiTxt = '5년 최고 ' + priceShort(d.high5) + ' 대비 <b class="' + vsHiCls + '">' + signedPct(d.vsHighPct) + '</b>';
-      var loTxt = '5년 최저 ' + priceShort(d.low5) + ' 대비 <b class="up">' + signedPct(d.vsLowPct) + '</b>';
-      var meta = d.area + '㎡ · ' + d.floor + '층' + (d.dong ? ' · ' + d.dong + '동' : '') + (d.dealingGbn ? ' · ' + d.dealingGbn : '') + ' · ' + dotDate(d.date) + ' 계약';
-      return '<a class="deal" href="#apt/' + encodeURIComponent(apt.id) + '?area=' + d.bucket + '">' +
-        '<div class="deal-main">' +
-          '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + jsBadge + favBtnHtml(apt.id) + '</div>' +
-          '<div class="deal-name">' + esc(apt.name) + '<span class="deal-meta">' + esc(meta) + '</span></div>' +
-          '<div class="deal-stats">' +
-            '<span>' + prevTxt + '</span>' +
-            '<span>' + hiTxt + '</span>' +
-            '<span>' + loTxt + '</span>' +
-            '<span>최근 3개월 <b>' + d.recent3Count + '건</b></span>' +
-            jeonseStatHtml(d) +
-          '</div>' +
-        '</div>' +
-        '<div class="deal-price"><div class="p-main num">' + priceShort(d.price) + '</div><div class="p-sub">최고가 대비 ' + signedPct(d.vsHighPct) + '</div><div class="p-go">단지 상세 ›</div></div>' +
-      '</a>';
-    }).join('');
+    // 전체 건수는 지표·헤더에 그대로 두고, 실제 DOM 카드는 앞의 50건만 그리고 나머지는 '더 보기' 버튼으로 추가한다
+    var shownDeals = list.slice(0, listLimit);
+    var html = shownDeals.map(dealCardHtml).join('');
+    if (list.length > shownDeals.length) html += moreBtnHtml(list.length - shownDeals.length, '건');
     $('#dealList').innerHTML = html;
+  }
+
+  function dealCardHtml(d) {
+    var apt = d.apt;
+    var badges = '';
+    if (d.isNewHigh) badges += '<span class="badge badge-new">▲ 신고가</span>';
+    if (d.isDrop) badges += '<span class="badge badge-drop">▼ 급락(-10%↓)</span>';
+    var jsBadge = jeonseBadgeHtml(d.jeonseRate);
+    var prevTxt;
+    if (d.prevPrice == null) prevTxt = '직전 거래 없음';
+    else {
+      var diff = d.price - d.prevPrice;
+      var arrow = diff > 0 ? '▲' : (diff < 0 ? '▼' : '–');
+      var cls = diff > 0 ? 'up' : (diff < 0 ? 'down' : 'flat');
+      prevTxt = '직전 ' + priceShort(d.prevPrice) + ' 대비 <b class="' + cls + '">' + arrow + ' ' + num(Math.abs(Math.round(diff))) + '만 (' + signedPct(d.changePrevPct) + ')</b>';
+    }
+    var vsHiCls = d.vsHighPct > 0.0001 ? 'up' : (d.vsHighPct < -0.0001 ? 'down' : 'flat');
+    var hiTxt = '5년 최고 ' + priceShort(d.high5) + ' 대비 <b class="' + vsHiCls + '">' + signedPct(d.vsHighPct) + '</b>';
+    var loTxt = '5년 최저 ' + priceShort(d.low5) + ' 대비 <b class="up">' + signedPct(d.vsLowPct) + '</b>';
+    var meta = d.area + '㎡ · ' + d.floor + '층' + (d.dong ? ' · ' + d.dong + '동' : '') + (d.dealingGbn ? ' · ' + d.dealingGbn : '') + ' · ' + dotDate(d.date) + ' 계약';
+    return '<a class="deal" href="#apt/' + encodeURIComponent(apt.id) + '?area=' + d.bucket + '">' +
+      '<div class="deal-main">' +
+        '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + jsBadge + favBtnHtml(apt.id) + '</div>' +
+        '<div class="deal-name">' + esc(apt.name) + '<span class="deal-meta">' + esc(meta) + '</span></div>' +
+        '<div class="deal-stats">' +
+          '<span>' + prevTxt + '</span>' +
+          '<span>' + hiTxt + '</span>' +
+          '<span>' + loTxt + '</span>' +
+          '<span>최근 3개월 <b>' + d.recent3Count + '건</b></span>' +
+          jeonseStatHtml(d) +
+        '</div>' +
+      '</div>' +
+      '<div class="deal-price"><div class="p-main num">' + priceShort(d.price) + '</div><div class="p-sub">최고가 대비 ' + signedPct(d.vsHighPct) + '</div><div class="p-go">단지 상세 ›</div></div>' +
+    '</a>';
   }
 
   // ---------- chart ----------
@@ -2025,12 +2117,31 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   }
 
   // ---------- events ----------
+  // 검색 입력은 180ms 디바운스 — 빠르게 타이핑해도 입력이 멈춘 뒤 한 번만 다시 그린다
   $('#searchInput').addEventListener('input', function (e) {
+    state.query = e.target.value;
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      searchTimer = null;
+      renderToday();
+    }, 180);
+  });
+  $('#searchInput').addEventListener('keydown', function (e) {
+    // Enter 를 누르면 대기 중인 디바운스를 건너뛰고 바로 반영
+    if (e.key !== 'Enter') return;
+    if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
     state.query = e.target.value;
     renderToday();
   });
   $('#sortSelect').addEventListener('change', function (e) {
     state.sort = e.target.value;
+    renderToday();
+  });
+  // 배지 필터 칩 — 칩을 매번 다시 만들지 않도록 위임 처리
+  $('#badgeChips').addEventListener('click', function (e) {
+    var chip = e.target && e.target.closest ? e.target.closest('[data-badge]') : null;
+    if (!chip) return;
+    state.badge = chip.getAttribute('data-badge');
     renderToday();
   });
   $('#copyTodayBtn').addEventListener('click', function () {
@@ -2099,8 +2210,14 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     toast(added ? '★ ' + nm + ' 관심 아파트에 추가했습니다.' : '☆ ' + nm + ' 관심 아파트에서 뺐습니다.');
   }, true);
 
-  // 단지별 카드 클릭/키보드 → 단지 상세, 빈 상태의 필터 해제 버튼
+  // 단지별 카드 클릭/키보드 → 단지 상세, 빈 상태의 필터 해제 버튼, 목록 하단 '더 보기'
   $('#dealList').addEventListener('click', function (e) {
+    var more = e.target && e.target.closest ? e.target.closest('[data-list-more]') : null;
+    if (more) {
+      listLimit += PAGE_SIZE;
+      renderToday(true);
+      return;
+    }
     var off = e.target && e.target.closest ? e.target.closest('[data-fav-off]') : null;
     if (off) {
       state.favOnly = false;
@@ -2177,7 +2294,12 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         ui.regionScroll = 0;
       }
     }
-    renderToday();
+    // 드롭다운 열기/닫기만으로는 목록을 50건으로 되돌리지 않는다
+    renderToday(true);
+    if (ui.openDd) {
+      var openedBody = document.querySelector('#' + ui.openDd + 'DdPanel .dd-body');
+      if (openedBody) openedBody.scrollTop = 0;
+    }
   }
   $('#regionDdBtn').addEventListener('click', function () { toggleDd('region'); });
   $('#areaDdBtn').addEventListener('click', function () { toggleDd('area'); });
@@ -2200,7 +2322,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     activateSelection();
   });
   $('#regionDdPanel').addEventListener('click', function (e) {
-    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(); }
+    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(true); }
   });
 
   $('#areaDdPanel').addEventListener('change', function (e) {
@@ -2218,8 +2340,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     renderToday();
   });
   $('#areaDdPanel').addEventListener('click', function (e) {
-    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(); return; }
-    if (e.target.closest('#areaSmallToggle')) { ui.smallOpen = !ui.smallOpen; renderToday(); }
+    if (e.target.closest('[data-dd-close]')) { ui.openDd = null; renderToday(true); return; }
+    if (e.target.closest('#areaSmallToggle')) { ui.smallOpen = !ui.smallOpen; renderToday(true); }
   });
 
   // 드롭다운 바깥 클릭 또는 Esc 로 닫기
@@ -2233,10 +2355,10 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     }
     if (!e.composedPath && e.target && e.target.closest && (e.target.closest('#regionDd') || e.target.closest('#areaDd'))) return;
     ui.openDd = null;
-    renderToday();
+    renderToday(true);
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && ui.openDd) { ui.openDd = null; renderToday(); }
+    if (e.key === 'Escape' && ui.openDd) { ui.openDd = null; renderToday(true); }
   });
 
   boot();
