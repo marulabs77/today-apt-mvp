@@ -680,6 +680,20 @@ def apply_first_seen(apartments: dict[str, dict], prev: dict | None = None,
     return stats
 
 
+def latest_first_seen(apartments: dict[str, dict], fallback: str) -> str:
+    """데일리 공개 기준일(dailyDate) = 거래에 기록된 fs(최초 수집일) 중 가장 최근 날짜.
+    오늘 새 거래가 1건 이상 있으면 fs=오늘인 거래가 생겨 오늘이 dailyDate가 되고,
+    오늘 신규 거래가 0건인 날(주말·업데이트 전)에는 직전 공개일이 그대로 유지된다.
+    fs가 하나도 없는 경우에만 fallback(수집 기준일)을 쓴다."""
+    latest = ""
+    for apt in apartments.values():
+        for d in apt.get("deals") or []:
+            fs = str(d.get("fs") or "")
+            if len(fs) >= 10 and fs > latest:
+                latest = fs
+    return latest or fallback
+
+
 def build_commentary(apt: dict, as_of: date, window_days: int = RECENT_WINDOW_DAYS) -> dict | None:
     """단지 하나의 대표 면적에 대해 규칙 기반 한국어 시장 코멘트 생성.
 
@@ -929,7 +943,8 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
                   canceled_skipped: int, base_url: str,
                   rent_by_apt: dict[str, list[dict]] | None = None,
                   rent_stats: dict | None = None,
-                  rent_base_url: str = RENT_API_URL) -> dict:
+                  rent_base_url: str = RENT_API_URL,
+                  daily_date: str | None = None) -> dict:
     cutoff = _shift_date(as_of, 365 * HISTORY_YEARS + 1)
     reg_order = {r["code"]: i for i, r in enumerate(REGIONS)}
     rent_by_apt = rent_by_apt or {}
@@ -968,7 +983,8 @@ def build_dataset(apartments: dict[str, dict], as_of: date, regions: list[dict],
         "sourceLabel": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가",
         "notice": "공공데이터포털 국토교통부 아파트 매매·전월세 실거래가 공개자료 (매일 수집 시 자동 반영)",
         "asOfDate": as_of.isoformat(),
-        "dailyDate": as_of.isoformat(),
+        # 데일리 공개 기준일: fs(최초 수집일) 최신값, 없으면 기준일
+        "dailyDate": daily_date or as_of.isoformat(),
         "generatedAt": now_kst,
         "recentWindowDays": RECENT_WINDOW_DAYS,
         "historyYears": HISTORY_YEARS,
@@ -1227,6 +1243,9 @@ def run_self_test() -> int:
     assert "jeonseRate" not in d59[0]  # 전세 거래 없는 평형은 전세가율을 넣지 않는다
     assert a2["jeonseRateBucket"] == 84 and a2["jeonseByBucket"]["84"]["jeonseAvg"] == 147500
     assert "rate" not in a2["jeonseByBucket"]["59"]
+    # 오늘 신규 1건(fs=2026-12-22) → dailyDate=오늘
+    assert latest_first_seen(apts, "2026-12-22") == "2026-12-22"
+    assert ds2["meta"]["dailyDate"] == "2026-12-22"
     assert ds2["meta"]["jeonse"]["dealsMatched"] == 2 and ds2["meta"]["jeonse"]["dealsTotal"] == 3
     print("  - 전세: 순수 전세 2건(월세 1건 제외) · 84㎡ 평균 14억 7,500만 · 전세가율", a2["jeonseRate"], "%")
     # 금액 포맷터 확인
@@ -1276,6 +1295,24 @@ def run_self_test() -> int:
         assert dd[0].get("fs") == "2026-12-20" and "fs" not in dd[1] and dd[2].get("fs") == "2026-12-22"
         assert "fs" not in newapts["22222-9"]["deals"][0]
         assert st_fs["newDeals"] == 1 and st_fs["preserved"] == 1 and st_fs["newRegions"] == ["22222"]
+        assert latest_first_seen(newapts, "2026-12-22") == "2026-12-22"
+    # 직전 공개일 폴백: 오늘 신규가 0건이면 가장 최근 fs가 dailyDate로 유지되고 그 날 기준으로 집계된다
+    fb_apts = {"11710-9": {"id": "11710-9", "aptSeq": "11710-9", "name": "폴백단지", "region": "11710",
+                           "lawdCode": "11710", "district": "", "dong": "가락동", "buildYear": 2010,
+                           "households": 0, "deals": [
+        {"date": "2026-12-10", "price": 100000, "area": 84.5, "floor": 3, "fs": "2026-12-20"},
+        {"date": "2026-12-11", "price": 110000, "area": 84.5, "floor": 4, "fs": "2026-12-24"}]}}
+    fd = latest_first_seen(fb_apts, "2026-12-26")
+    assert fd == "2026-12-24", fd
+    ds3 = build_dataset(fb_apts, date(2026, 12, 26), REGIONS, ["202612"], [], 1, 0, "self-test", daily_date=fd)
+    assert ds3["meta"]["dailyDate"] == "2026-12-24", ds3["meta"]["dailyDate"]
+    with tempfile.TemporaryDirectory() as td:
+        idx3 = write_split(ds3, Path(td))
+        r11710_fb = next(r for r in idx3["regions"] if r["code"] == "11710")
+        assert idx3["totals"]["dailyDeals"] == 1 and idx3["totals"]["dailyNewHigh"] == 1, idx3["totals"]
+        assert r11710_fb["stats"]["dailyDeals"] == 1 and r11710_fb["stats"]["dailyNewHigh"] == 1, r11710_fb["stats"]
+    # fs가 하나도 없으면 수집 기준일로 폴백
+    assert latest_first_seen({"x": {"deals": [{"date": "2026-12-10"}]}}, "2026-12-26") == "2026-12-26"
     print("self-test OK")
     print("  - 파서: 4 item (해제 1건 제외 3건)")
     print("  - 코멘트[0]:", a["commentary"]["paragraphs"][0])
@@ -1375,7 +1412,12 @@ def main(argv: list[str] | None = None) -> int:
                         workers=args.workers)
     # 기존 거래의 fs(최초 수집일)는 보존하고, 새로 등장한 거래에만 오늘 날짜를 부여
     fs_stats = apply_first_seen(collected["apartments"], prev_deals, prev_known, as_of.isoformat())
-    print(f"데일리 공개({as_of.isoformat()}): 신규 {fs_stats['newDeals']}건 · 기존 fs 보존 {fs_stats['preserved']}건"
+    # 데일리 공개 기준일: fs(최초 수집일)가 실제로 존재하는 거래 중 가장 최근 날짜.
+    # 오늘 새 거래가 있으면 오늘(fs=as_of)·0건이면 직전 공개일이 유지되고, fs가 전혀 없을 때만 기준일 사용.
+    daily_date = latest_first_seen(collected["apartments"], as_of.isoformat())
+    print(f"데일리 공개(수집일 {as_of.isoformat()}): 신규 {fs_stats['newDeals']}건 · 기존 fs 보존 {fs_stats['preserved']}건 · "
+          f"dailyDate {daily_date}" + (" (오늘 신규 0건 → 직전 공개일 유지)" if daily_date != as_of.isoformat() and any(
+              d.get('fs') for a in collected['apartments'].values() for d in a.get('deals') or []) else "")
           + (f" · 직전 스냅샷 없는 새 지역 {len(fs_stats['newRegions'])}개는 기준선 처리" if fs_stats['newRegions'] else ""))
     rent_by_apt: dict[str, list[dict]] = {}
     rent_stats: dict = {}
@@ -1389,7 +1431,7 @@ def main(argv: list[str] | None = None) -> int:
                             collected["warnings"], collected["requests"],
                             collected["canceled_skipped"], args.base_url,
                             rent_by_apt=rent_by_apt, rent_stats=rent_stats,
-                            rent_base_url=args.rent_base_url)
+                            rent_base_url=args.rent_base_url, daily_date=daily_date)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
@@ -1400,7 +1442,7 @@ def main(argv: list[str] | None = None) -> int:
         idx = write_split(dataset, split_dir)
         t = idx["totals"]
         print(f"분리 저장: {args.split_dir}/index.json + regions/*.json ({t['regions']}개 지역 · {t['bytes']:,}바이트 · "
-              f"오늘 공개 {t.get('dailyDeals', 0)}건·신고가 {t.get('dailyNewHigh', 0)}건)")
+              f"{daily_date} 공개 {t.get('dailyDeals', 0)}건·신고가 {t.get('dailyNewHigh', 0)}건)")
     else:
         print(f"분리 저장 생략 (--no-split) · data.json {out_path.stat().st_size:,}바이트")
 

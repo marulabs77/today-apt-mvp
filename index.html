@@ -654,6 +654,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   // 데일리 공개 기준일: meta.dailyDate(없으면 asOfDate)의 MM.DD
   function dailyDateOf() { return (META && (META.dailyDate || META.asOfDate)) || ''; }
   function dailyDayText() { var s = dailyDateOf(); return s.length >= 10 ? s.slice(5, 7) + '.' + s.slice(8, 10) : ''; }
+  // dailyDate가 수집 기준일과 같을 때만 '오늘 공개', 직전 공개일이 유지된 날에는 'MM.DD 공개'/'최근 공개'로 표시한다
+  function isDailyToday() { return dailyDateOf() === (META && META.asOfDate); }
+  function dailyBadgeText() { return isDailyToday() ? '오늘 공개' : dailyDayText() + ' 공개'; }
 
   function priceShort(manwon) {
     var v = Math.round(manwon), eok = Math.floor(v / 10000), rest = v % 10000;
@@ -1145,7 +1148,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     if (state.favOnly) titleBits.push('★ 관심');
     if (state.regions.length || state.city !== 'all') titleBits.push(scopeLabel());
     if (state.buckets.length) titleBits.push(state.buckets.join('·') + '㎡');
-    if (state.dailyOnly) titleBits.push('오늘 공개');
+    if (state.dailyOnly) titleBits.push(dailyBadgeText());
     if (state.badge === 'newhigh') titleBits.push('신고가');
     else if (state.badge === 'drop') titleBits.push('급락');
     if (state.query && state.query.trim()) titleBits.push("'" + state.query.trim() + "' 검색");
@@ -1404,7 +1407,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var latest = g.latest;
     var areaLbl = aptAreaLabel(apt);
     var badges = '';
-    if (g.dailyCount > 0) badges += '<span class="badge badge-today">오늘 공개 ' + g.dailyCount + '건</span>';
+    if (g.dailyCount > 0) badges += '<span class="badge badge-today">' + dailyBadgeText() + ' ' + g.dailyCount + '건</span>';
     if (g.newHighCount > 0) badges += '<span class="badge badge-new">▲ 신고가 ' + g.newHighCount + '건</span>';
     if (g.dropCount > 0) badges += '<span class="badge badge-drop">▼ 급락 ' + g.dropCount + '건</span>';
     var chTxt = '';
@@ -1435,7 +1438,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function emptyStateHtml(favN, dailyBaseN) {
     if (state.dailyOnly && !dailyBaseN) {
       var dd = dailyDayText();
-      return '<div class="empty empty-daily"><span class="empty-ico" aria-hidden="true">✦</span><b>' + esc(dd) + ' 새로 공개된 거래가 없습니다</b>' + esc(dd) + ' 기준으로 새로 공개된 거래가 아직 없어요. 매일 아침 자동 갱신되면 여기에 표시됩니다.<div class="empty-actions"><button type="button" class="btn" data-daily-off="1">최근 ' + META.recentWindowDays + '일 전체 보기</button></div></div>';
+      var ddWord = isDailyToday() ? '새로 공개된' : '공개된';
+      return '<div class="empty empty-daily"><span class="empty-ico" aria-hidden="true">✦</span><b>' + esc(dd) + ' ' + ddWord + ' 거래가 없습니다</b>' + esc(dd) + ' 기준으로 ' + ddWord + ' 거래가 아직 없어요. 매일 아침 자동 갱신되면 여기에 표시됩니다.<div class="empty-actions"><button type="button" class="btn" data-daily-off="1">최근 ' + META.recentWindowDays + '일 전체 보기</button></div></div>';
     }
     if (state.favOnly && favN === 0) {
       return '<div class="empty empty-fav"><span class="empty-ico" aria-hidden="true">☆</span><b>아직 즐겨찾기한 아파트가 없어요</b>각 아파트 카드의 ☆ 버튼을 눌러 관심 아파트를 추가해 보세요.<div class="empty-actions"><button type="button" class="btn btn-primary" data-fav-off="1">전체 보기로 돌아가기</button></div></div>';
@@ -1444,7 +1448,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       return '<div class="empty empty-fav"><span class="empty-ico" aria-hidden="true">★</span><b>조건에 맞는 관심 아파트 거래가 없습니다</b>관심 아파트는 ' + favN + '곳이 있지만 현재 지역·면적·검색·배지 필터에 맞는 최근 ' + META.recentWindowDays + '일 거래가 없습니다.<div class="empty-actions"><button type="button" class="btn" data-fav-off="1">관심 아파트 필터 끄기</button></div></div>';
     }
     if (state.dailyOnly) {
-      return '<div class="empty empty-daily"><span class="empty-ico" aria-hidden="true">✦</span><b>조건에 맞는 오늘 공개 거래가 없습니다</b>검색어나 면적·배지 필터를 바꿔 보세요.<div class="empty-actions"><button type="button" class="btn" data-daily-off="1">최근 ' + META.recentWindowDays + '일 전체 보기</button></div></div>';
+      return '<div class="empty empty-daily"><span class="empty-ico" aria-hidden="true">✦</span><b>조건에 맞는 ' + esc(dailyBadgeText()) + ' 거래가 없습니다</b>검색어나 면적·배지 필터를 바꿔 보세요.<div class="empty-actions"><button type="button" class="btn" data-daily-off="1">최근 ' + META.recentWindowDays + '일 전체 보기</button></div></div>';
     }
     return '<div class="empty"><b>조건에 맞는 거래가 없습니다</b>검색어나 면적·배지 필터를 바꿔 보세요.</div>';
   }
@@ -1576,12 +1580,21 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       '<button type="button" class="metric m-down' + (!state.dailyOnly && state.badge === 'drop' ? ' is-active' : '') + '" data-metric="drop" aria-pressed="' + badgeIs('drop') + '" title="최근 ' + META.recentWindowDays + '일 10% 이상 하락 거래만 보기"><div class="m-label"><span class="m-ico">▼</span>10% 이상 하락<span class="m-tap">급락만 보기</span></div><div class="m-value num">' + drN + '<small>건</small></div><div class="m-sub">5년 최고가 대비 -10% 이하 · 눌러서 급락만</div></button>';
 
     // 데일리 공개 기준 카드 2개 — 45일 지표 바로 아래, 누르면 dailyOnly/badge 필터 연동
+    // dailyDate가 기준일과 같으면 '오늘 공개', 직전 공개일이 유지된 날에는 '최근 공개'(MM.DD 공개)로 표시
     var dDay = dailyDayText();
+    var dToday = isDailyToday();
+    var dTitle = dToday ? '오늘 공개 거래' : '최근 공개 거래';
+    var dHighTitle = dToday ? '오늘 공개 신고가' : '최근 공개 신고가';
+    var dTap = dToday ? '오늘만 보기' : '공개일만 보기';
+    var dSub1 = dToday ? esc(dDay) + ' 신규 공개 · 누르면 필터' : esc(dDay) + ' 공개 · 누르면 필터';
+    var dSub2 = dToday ? '신규 공개 중 5년 최고가 · 누르면 필터' : esc(dDay) + ' 공개 중 5년 최고가 · 누르면 필터';
+    var dTip1 = dToday ? '오늘 새로 공개된 거래만 보기 (다시 누르면 해제)' : esc(dDay) + ' 공개된 거래만 보기 (다시 누르면 해제)';
+    var dTip2 = dToday ? '오늘 새로 공개된 거래 중 신고가만 보기 (다시 누르면 해제)' : esc(dDay) + ' 공개된 거래 중 신고가만 보기 (다시 누르면 해제)';
     var dailyAllOn = state.dailyOnly && state.badge !== 'newhigh';
     var dailyNhOn = state.dailyOnly && state.badge === 'newhigh';
     $('#dailyMetricCards').innerHTML =
-      '<button type="button" class="metric m-today' + (dailyAllOn ? ' is-active' : '') + '" data-daily-metric="today" aria-pressed="' + (dailyAllOn ? 'true' : 'false') + '" title="오늘 새로 공개된 거래만 보기 (다시 누르면 해제)"><div class="m-label"><span class="m-ico">✦</span>오늘 공개 거래<span class="m-tap">오늘만 보기</span></div><div class="m-value num">' + dailyN + '<small>건</small></div><div class="m-sub">' + esc(dDay) + ' 신규 공개 · 누르면 필터</div></button>' +
-      '<button type="button" class="metric m-today-high' + (dailyNhOn ? ' is-active' : '') + '" data-daily-metric="todayNewHigh" aria-pressed="' + (dailyNhOn ? 'true' : 'false') + '" title="오늘 새로 공개된 거래 중 신고가만 보기 (다시 누르면 해제)"><div class="m-label"><span class="m-ico">▲</span>오늘 공개 신고가<span class="m-tap">신규 신고가만</span></div><div class="m-value num">' + dailyNhN + '<small>건</small></div><div class="m-sub">신규 공개 중 5년 최고가 · 누르면 필터</div></button>';
+      '<button type="button" class="metric m-today' + (dailyAllOn ? ' is-active' : '') + '" data-daily-metric="today" aria-pressed="' + (dailyAllOn ? 'true' : 'false') + '" title="' + dTip1 + '"><div class="m-label"><span class="m-ico">✦</span>' + dTitle + '<span class="m-tap">' + dTap + '</span></div><div class="m-value num">' + dailyN + '<small>건</small></div><div class="m-sub">' + dSub1 + '</div></button>' +
+      '<button type="button" class="metric m-today-high' + (dailyNhOn ? ' is-active' : '') + '" data-daily-metric="todayNewHigh" aria-pressed="' + (dailyNhOn ? 'true' : 'false') + '" title="' + dTip2 + '"><div class="m-label"><span class="m-ico">▲</span>' + dHighTitle + '<span class="m-tap">신규 신고가만</span></div><div class="m-value num">' + dailyNhN + '<small>건</small></div><div class="m-sub">' + dSub2 + '</div></button>';
 
     // 오늘의 신고가만 보기 전용 버튼 — 45일 기준 신고가 필터(state.badge)와 동기화(누르면 dailyOnly 해제)
     var nhOn = !state.dailyOnly && state.badge === 'newhigh';
@@ -1674,11 +1687,12 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     });
     lastVisibleDeals = list;
     $('#listWindowNote').textContent = state.dailyOnly
-      ? (dDay ? dDay + ' 신규 공개 거래 기준 · 최근 ' + META.recentWindowDays + '일 계약' : '오늘 신규 공개 거래 기준')
+      ? (dDay ? dDay + (isDailyToday() ? ' 신규 공개 거래 기준 · 최근 ' : ' 공개 거래 기준 · 최근 ') + META.recentWindowDays + '일 계약' : '오늘 신규 공개 거래 기준')
       : '최근 ' + META.recentWindowDays + '일 계약 · 신규 공개 거래 기준';
 
     var complexMode = state.viewMode === 'complex';
-    var dailyLabel = state.dailyOnly ? (state.badge === 'newhigh' ? '오늘 공개 신고가' : (state.badge === 'drop' ? '오늘 공개 급락' : '오늘 공개 거래')) : '';
+    var dailyTerm = isDailyToday() ? '오늘' : '최근';
+    var dailyLabel = state.dailyOnly ? (state.badge === 'newhigh' ? dailyTerm + ' 공개 신고가' : (state.badge === 'drop' ? dailyTerm + ' 공개 급락' : dailyTerm + ' 공개 거래')) : '';
     var dealHead = state.dailyOnly ? dailyLabel + ' 목록' : '거래 목록';
     var complexHead = state.dailyOnly ? dailyLabel + ' 단지 목록' : '단지 목록';
 
@@ -1717,7 +1731,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function dealCardHtml(d) {
     var apt = d.apt;
     var badges = '';
-    if (d.isDaily) badges += '<span class="badge badge-today">오늘 공개</span>';
+    if (d.isDaily) badges += '<span class="badge badge-today">' + dailyBadgeText() + '</span>';
     if (d.isNewHigh) badges += '<span class="badge badge-new">▲ 신고가</span>';
     if (d.isDrop) badges += '<span class="badge badge-drop">▼ 급락(-10%↓)</span>';
     var jsBadge = jeonseBadgeHtml(d.jeonseRate);
@@ -1902,7 +1916,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var rows = st.list.slice().reverse().map(function (d) {
       var cls = d.isNewHigh ? 'row-new' : (d.isDrop ? 'row-drop' : '');
       var badges = '';
-      if (d.isDaily) badges += '<span class="badge badge-today">오늘 공개</span>';
+      if (d.isDaily) badges += '<span class="badge badge-today">' + dailyBadgeText() + '</span>';
       if (d.isNewHigh) badges += '<span class="badge badge-new">신고가</span>';
       if (d.isDrop) badges += '<span class="badge badge-drop">급락 -10%↓</span>';
       var pctCell;
@@ -2352,7 +2366,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         state.dailyOnly = true;
         state.badge = 'all';
         renderToday();
-        toast(dailyDayText() + ' 새로 공개된 거래만 표시합니다.');
+        toast(dailyDayText() + (isDailyToday() ? ' 새로 공개된 거래만 표시합니다.' : ' 공개된 거래만 표시합니다.'));
       }
     } else if (m === 'todayNewHigh') {
       var wasOnNh = state.dailyOnly && state.badge === 'newhigh';
@@ -2365,7 +2379,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
         state.dailyOnly = true;
         state.badge = 'newhigh';
         renderToday();
-        toast('오늘 공개된 신고가 거래만 표시합니다.');
+        toast(isDailyToday() ? '오늘 공개된 신고가 거래만 표시합니다.' : dailyDayText() + ' 공개된 신고가 거래만 표시합니다.');
       }
     }
   });
