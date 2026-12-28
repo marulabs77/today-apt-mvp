@@ -137,12 +137,13 @@ button{font-family:inherit}
 .vt-btn:hover{color:var(--blue)}
 .vt-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
 .vt-btn.active{background:var(--card);color:var(--blue);font-weight:800;box-shadow:0 1px 4px rgba(15,23,42,.12)}
-.fav-btn{flex:none;width:38px;height:38px;min-width:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:#cbd5e1;font-size:19px;line-height:1;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .15s;padding:0}
+.fav-btn{flex:none;position:relative;width:26px;height:26px;min-width:26px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:#fff;color:#cbd5e1;font-size:15px;line-height:1;cursor:pointer;transition:border-color .15s,background .15s,color .15s,transform .15s;padding:0}
+.fav-btn::after{content:"";position:absolute;inset:-7px;border-radius:50%}
 .fav-btn:hover{border-color:#fcd34d;color:#f59e0b;background:#fffbeb}
 .fav-btn:active{transform:scale(.92)}
 .fav-btn:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
 .fav-btn[aria-pressed="true"],.fav-btn.is-fav{color:#f59e0b;border-color:#fcd34d;background:#fffbeb}
-.deal-top .fav-btn{margin-left:auto}
+.deal-top .fav-btn{margin-left:auto;align-self:flex-start}
 .cx-card{cursor:pointer}
 .cx-card:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
 .cx-card .deal-name{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
@@ -222,7 +223,8 @@ button.metric.m-down.is-active .m-tap{background:var(--down)}
 .deal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 15px;color:inherit;box-shadow:0 1px 2px rgba(15,23,42,.03);transition:border-color .15s, box-shadow .15s, transform .15s}
 .deal:hover{border-color:var(--blue-line);box-shadow:0 6px 18px rgba(37,99,235,.09)}
 .deal:active{transform:scale(.995)}
-.deal-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+.deal-top{display:flex;align-items:flex-start;gap:5px;flex-wrap:nowrap;margin-bottom:2px}
+.deal-tags{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px;padding-top:2px}
 .tag-region{font-size:11px;color:#475569;background:#f1f5f9;border-radius:6px;padding:1px 6px;font-weight:700}
 .badge{display:inline-flex;align-items:center;font-size:11px;font-weight:800;padding:1px 7px;border-radius:999px;letter-spacing:-.01em;line-height:1.5}
 .badge-new{background:var(--up-soft);color:#b91c1c;border:1px solid var(--up-line)}
@@ -359,7 +361,11 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   .dd-panel{width:100%;max-width:360px}
   .nh-only-btn{flex:1 1 100%;order:3;height:44px;padding:0 12px;font-size:13px}
   .fav-only-btn{flex:1 1 100%;order:4;height:44px;padding:0 12px;font-size:13px}
-  .fav-btn{width:44px;height:44px;min-width:44px}
+  .fav-btn::after{inset:-9px}
+  .deal-top{gap:4px}
+  .deal-tags{gap:3px 4px;padding-top:1px}
+  .deal-top .tag-region{font-size:10.5px;padding:1px 5px}
+  .deal-top .badge{font-size:10.5px;padding:1px 5px}
   .view-bar{margin-top:12px}
   .view-toggle{width:100%}
   .vt-btn{flex:1;min-height:42px;padding:0 8px;font-size:12.5px}
@@ -1384,7 +1390,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var href = '#apt/' + encodeURIComponent(apt.id) + '?area=' + latest.bucket;
     return '<div class="deal cx-card" role="link" tabindex="0" data-cx-href="' + esc(href) + '" aria-label="' + esc(areaLbl + ' ' + apt.dong + ' ' + apt.name + ' 단지 상세 보기') + '">' +
       '<div class="deal-main">' +
-        '<div class="deal-top"><span class="tag-region">' + esc(areaLbl) + ' · ' + esc(apt.dong) + '</span>' + badges + favBtnHtml(apt.id) + '</div>' +
+        '<div class="deal-top"><span class="deal-tags"><span class="tag-region">' + esc(areaLbl) + ' · ' + esc(apt.dong) + '</span>' + badges + '</span>' + favBtnHtml(apt.id) + '</div>' +
         '<div class="deal-name">' + esc(apt.name) + '<span class="cx-count">총 ' + g.deals.length + '건</span></div>' +
         '<div class="deal-stats">' +
           '<span>최근 거래 <b>' + latest.area + '㎡</b> · ' + latest.floor + '층 · ' + dotDate(latest.date) + '</span>' +
@@ -1673,7 +1679,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var meta = d.area + '㎡ · ' + d.floor + '층' + (d.dong ? ' · ' + d.dong + '동' : '') + (d.dealingGbn ? ' · ' + d.dealingGbn : '') + ' · ' + dotDate(d.date) + ' 계약';
     return '<a class="deal" href="#apt/' + encodeURIComponent(apt.id) + '?area=' + d.bucket + '">' +
       '<div class="deal-main">' +
-        '<div class="deal-top"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + jsBadge + favBtnHtml(apt.id) + '</div>' +
+        '<div class="deal-top"><span class="deal-tags"><span class="tag-region">' + esc(aptAreaLabel(apt)) + ' · ' + esc(apt.dong) + '</span>' + badges + jsBadge + '</span>' + favBtnHtml(apt.id) + '</div>' +
         '<div class="deal-name">' + esc(apt.name) + '<span class="deal-meta">' + esc(meta) + '</span></div>' +
         '<div class="deal-stats">' +
           '<span>' + prevTxt + '</span>' +
