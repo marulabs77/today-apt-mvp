@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://apt-today-kr.netlify.app/sitemap.xml
