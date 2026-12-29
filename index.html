@@ -1575,9 +1575,9 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     // metric cards — 45일 기준. 누르면 dailyOnly를 풀고 배지 필터(state.badge)와 연동
     var badgeIs = function (b) { return (!state.dailyOnly && state.badge === b) ? 'true' : 'false'; };
     $('#metricCards').innerHTML =
-      '<button type="button" class="metric m-total' + (!state.dailyOnly && state.badge === 'all' ? ' is-active' : '') + '" data-metric="total" aria-pressed="' + badgeIs('all') + '" title="최근 ' + META.recentWindowDays + '일 전체 거래 보기"><div class="m-label"><span class="m-ico">≡</span>총 거래 건수<span class="m-tap">전체 보기</span></div><div class="m-value num">' + filteredDeals.length + '<small>건</small></div><div class="m-sub">최근 ' + META.recentWindowDays + '일 계약 기준 · 누르면 전체</div></button>' +
-      '<button type="button" class="metric m-up' + (!state.dailyOnly && state.badge === 'newhigh' ? ' is-active' : '') + '" data-metric="newhigh" aria-pressed="' + badgeIs('newhigh') + '" title="최근 ' + META.recentWindowDays + '일 신고가 거래만 보기"><div class="m-label"><span class="m-ico">▲</span>신고가 경신<span class="m-tap">신고가만 보기</span></div><div class="m-value num">' + nhN + '<small>건</small></div><div class="m-sub">5년 최고가를 넘어선 거래 · 눌러서 신고가만</div></button>' +
-      '<button type="button" class="metric m-down' + (!state.dailyOnly && state.badge === 'drop' ? ' is-active' : '') + '" data-metric="drop" aria-pressed="' + badgeIs('drop') + '" title="최근 ' + META.recentWindowDays + '일 10% 이상 하락 거래만 보기"><div class="m-label"><span class="m-ico">▼</span>10% 이상 하락<span class="m-tap">급락만 보기</span></div><div class="m-value num">' + drN + '<small>건</small></div><div class="m-sub">5년 최고가 대비 -10% 이하 · 눌러서 급락만</div></button>';
+      '<button type="button" class="metric m-total' + (!state.dailyOnly && state.badge === 'all' ? ' is-active' : '') + '" data-metric="total" aria-pressed="' + badgeIs('all') + '" title="최근 ' + META.recentWindowDays + '일 전체 거래 보기"><div class="m-label"><span class="m-ico">≡</span>총 거래 건수<span class="m-tap">전체 보기</span></div><div class="m-value num">' + filteredDeals.length + '<small>건</small></div><div class="m-sub">최근 ' + META.recentWindowDays + '일 계약 기준</div></button>' +
+      '<button type="button" class="metric m-up' + (!state.dailyOnly && state.badge === 'newhigh' ? ' is-active' : '') + '" data-metric="newhigh" aria-pressed="' + badgeIs('newhigh') + '" title="최근 ' + META.recentWindowDays + '일 신고가 거래만 보기"><div class="m-label"><span class="m-ico">▲</span>신고가 경신<span class="m-tap">신고가만 보기</span></div><div class="m-value num">' + nhN + '<small>건</small></div><div class="m-sub">5년 최고가를 넘어선 거래</div></button>' +
+      '<button type="button" class="metric m-down' + (!state.dailyOnly && state.badge === 'drop' ? ' is-active' : '') + '" data-metric="drop" aria-pressed="' + badgeIs('drop') + '" title="최근 ' + META.recentWindowDays + '일 10% 이상 하락 거래만 보기"><div class="m-label"><span class="m-ico">▼</span>10% 이상 하락<span class="m-tap">급락만 보기</span></div><div class="m-value num">' + drN + '<small>건</small></div><div class="m-sub">5년 최고가 대비 -10% 이하</div></button>';
 
     // 데일리 공개 기준 카드 2개 — 45일 지표 바로 아래, 누르면 dailyOnly/badge 필터 연동
     // dailyDate가 기준일과 같으면 '오늘 공개', 직전 공개일이 유지된 날에는 '최근 공개'(MM.DD 공개)로 표시
@@ -1586,8 +1586,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     var dTitle = dToday ? '오늘 공개 거래' : '최근 공개 거래';
     var dHighTitle = dToday ? '오늘 공개 신고가' : '최근 공개 신고가';
     var dTap = dToday ? '오늘만 보기' : '공개일만 보기';
-    var dSub1 = dToday ? esc(dDay) + ' 신규 공개 · 누르면 필터' : esc(dDay) + ' 공개 · 누르면 필터';
-    var dSub2 = dToday ? '신규 공개 중 5년 최고가 · 누르면 필터' : esc(dDay) + ' 공개 중 5년 최고가 · 누르면 필터';
+    var dSub1 = dToday ? esc(dDay) + ' 신규 공개' : esc(dDay) + ' 공개';
+    var dSub2 = dToday ? '신규 공개 중 5년 최고가' : esc(dDay) + ' 공개 중 5년 최고가';
     var dTip1 = dToday ? '오늘 새로 공개된 거래만 보기 (다시 누르면 해제)' : esc(dDay) + ' 공개된 거래만 보기 (다시 누르면 해제)';
     var dTip2 = dToday ? '오늘 새로 공개된 거래 중 신고가만 보기 (다시 누르면 해제)' : esc(dDay) + ' 공개된 거래 중 신고가만 보기 (다시 누르면 해제)';
     var dailyAllOn = state.dailyOnly && state.badge !== 'newhigh';
