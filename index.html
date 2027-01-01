@@ -350,6 +350,71 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 .badge-cell{display:inline-flex;gap:4px;flex-wrap:wrap}
 .more-note{font-size:11.5px;color:var(--muted);margin-top:6px}
 
+/* ---------- 🔁 갈아타기 갭 매칭 (#gap) ---------- */
+.main-tabbar{margin-top:12px}
+.gap-form{margin-top:12px}
+.gap-field{display:flex;flex-direction:column;gap:6px;min-width:0;margin-top:12px}
+.gap-form>.gap-field:first-child{margin-top:0}
+.gap-label{font-size:12.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center;gap:5px}
+.gap-label small{font-size:11px;font-weight:600;color:var(--muted)}
+.gap-search-wrap{position:relative}
+.gap-search-wrap .s-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none;display:flex}
+.gap-search-wrap input{width:100%;height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px 0 36px;font-size:14px;background:var(--card);color:var(--ink);outline:none;font-family:inherit}
+.gap-search-wrap input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.gap-suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 44px rgba(15,23,42,.2);z-index:36;max-height:min(46vh,320px);overflow-y:auto;padding:6px}
+.gap-sug{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:5px 8px;border:0;border-radius:9px;background:transparent;text-align:left;cursor:pointer;font:inherit;color:var(--ink2)}
+.gap-sug:hover,.gap-sug:focus-visible{background:var(--blue-soft);outline:none}
+.gap-sug-main{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px;font-weight:700;color:var(--ink)}
+.gap-sug-main small{font-weight:600;color:var(--muted);font-size:11.5px;margin-left:5px}
+.gap-sug-n{flex:none;font-size:11px;font-weight:700;color:var(--muted);background:#f1f5f9;border-radius:999px;padding:1px 7px;font-variant-numeric:tabular-nums}
+.gap-sug-price{flex:none;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.gap-sug-empty{padding:10px;font-size:12.5px;color:var(--muted);text-align:center}
+.gap-money{position:relative;display:flex;align-items:center}
+.gap-money input{width:100%;height:42px;border:1px solid var(--line);border-radius:12px;padding:0 44px 0 12px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--card);color:var(--ink);outline:none;font-family:inherit;text-align:right}
+.gap-money input:focus{border-color:var(--blue2);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+.gap-money input::placeholder{font-weight:500;color:#94a3b8}
+.gap-unit{position:absolute;right:12px;font-size:12px;font-weight:700;color:var(--muted);pointer-events:none}
+.gap-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.gap-radios{display:flex;gap:6px;flex-wrap:wrap}
+.gap-radio{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:42px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink2);font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.gap-radio small{font-size:11px;font-weight:600;color:var(--muted)}
+.gap-radio:hover{border-color:var(--blue-line)}
+.gap-radio:focus-visible{outline:3px solid rgba(37,99,235,.45);outline-offset:2px}
+.gap-radio.active{background:var(--blue);border-color:var(--blue);color:#fff;box-shadow:0 3px 10px rgba(29,78,216,.25)}
+.gap-radio.active small{color:rgba(255,255,255,.85)}
+.gap-warn{margin-top:6px;font-size:12px;font-weight:700;color:var(--amber);background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:10px;padding:7px 10px;line-height:1.45}
+.gap-buyline{position:relative;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.gap-bands{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.gap-band-chip{padding:6px 10px}
+.gap-adv-btn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;color:var(--ink2);font-size:12.5px;font-weight:700;cursor:pointer}
+.gap-adv-btn:hover{border-color:var(--blue-line)}
+.gap-adv-btn[aria-expanded="true"]{border-color:var(--blue-line);color:var(--blue);background:var(--blue-soft)}
+.gap-adv-caret{font-size:10px;transition:transform .15s}
+.gap-adv-btn[aria-expanded="true"] .gap-adv-caret{transform:rotate(180deg)}
+.gap-form-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.gap-reset-btn{height:38px}
+.gap-adv{margin-top:8px;padding:0 12px 12px;border:1px dashed var(--line);border-radius:12px;background:#f8fafc}
+.gap-metrics{margin-top:14px}
+.gap-metric .m-value{font-size:clamp(17px,2.5vw,26px)}
+.gap-metric .m-label{gap:3px 5px;flex-wrap:wrap}
+.gap-dsr-tag{margin-left:auto;flex:none;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px;line-height:1.5;white-space:nowrap;background:#f1f5f9;color:var(--muted)}
+.gap-dsr-tag.on{background:#dcfce7;color:#166534}
+.gap-affiliates{margin-top:10px;padding:12px 14px}
+.gap-aff-title{font-size:12px;font-weight:800;color:var(--ink2);margin-bottom:8px}
+.gap-aff-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gap-aff{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:8px 10px;border:1.5px dashed #cbd5e1;border-radius:12px;background:#f8fafc;color:var(--muted);font-size:12.5px;font-weight:700;text-align:center;line-height:1.3}
+.gap-aff-status{flex:none;font-size:10px;font-weight:800;color:#94a3b8;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 6px;line-height:1.6}
+.gap-result-bar{display:flex;align-items:center;margin-top:14px}
+.gap-result-bar .view-toggle{max-width:100%}
+.gap-cnt{font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;opacity:.75}
+.gap-range{margin-top:8px}
+.gap-badge-now{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.gap-badge-short{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-line)}
+.gap-badge-togehe{background:#fff1f2;color:#9f1239;border:1px solid #fecdd3}
+.gap-band-tag{font-size:11px;color:#1e3a8a;background:#e0e7ff;border-radius:6px;padding:1px 6px;font-weight:800}
+.gap-note{margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.5}
+.gap-load-err .empty-actions{margin-top:10px}
+
 /* ---------- footer ---------- */
 .site-footer{margin-top:34px;background:#fff;border-top:1px solid var(--line);padding:22px 0 34px;color:var(--muted);font-size:12.3px;line-height:1.7}
 .site-footer h4{font-size:12.5px;color:var(--ink2);margin:0 0 4px}
@@ -412,6 +477,16 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   table.deal-table th,table.deal-table td{padding:6px 4px}
   table.deal-table .badge{font-size:10px;padding:1px 5px}
   table.deal-table th:nth-child(5),table.deal-table td:nth-child(5){padding-right:6px}
+  .gap-grid2{gap:0 10px}
+  .gap-buyline .dd{flex:1 1 auto;min-width:0}
+  .gap-aff-list{grid-template-columns:1fr}
+  .gap-aff{min-height:42px}
+  .gap-metrics{grid-template-columns:1fr 1fr}
+  .gap-metric:first-child{grid-column:1 / -1}
+  .gap-metric .m-value{font-size:19px}
+  .gap-metric:not(:first-child) .m-value{font-size:16px}
+  .gap-dsr-tag{font-size:9.5px;padding:1px 5px}
+  .gap-radio{min-height:44px}
 }
 @media (max-width:380px){
   .metric .m-sub{display:none}
@@ -435,6 +510,12 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 </header>
 
 <main class="wrap" id="app">
+  <div class="view-bar main-tabbar" id="mainTabBar" role="navigation" aria-label="화면 전환">
+    <div class="view-toggle" role="group" aria-label="화면 전환">
+      <button type="button" class="vt-btn active" id="tabTodayBtn" data-main-tab="today" aria-pressed="true">오늘의 실거래</button>
+      <button type="button" class="vt-btn" id="tabGapBtn" data-main-tab="gap" aria-pressed="false">🔁 갈아타기 갭 매칭</button>
+    </div>
+  </div>
   <!-- ================= 오늘의 실거래 요약 뷰 ================= -->
   <section id="viewToday" aria-label="오늘의 실거래 요약">
     <div class="dd-row" id="ddRow" aria-label="지역·면적 필터">
@@ -489,6 +570,93 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
     <div class="list-head"><span id="listHeadText">거래 목록 <b id="listCount">0</b>건</span><span id="listWindowNote"></span></div>
     <div class="deal-list" id="dealList"></div>
+  </section>
+
+  <!-- ================= 🔁 갈아타기 갭 매칭 뷰 ================= -->
+  <section id="viewGap" aria-label="갈아타기 갭 매칭" hidden>
+    <div class="card gap-form" id="gapForm">
+      <div class="gap-field">
+        <label class="gap-label" for="gapHomeSearch">현재 집 시세</label>
+        <div class="gap-search-wrap">
+          <span class="s-ico" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.4" y1="16.4" x2="21" y2="21"></line></svg></span>
+          <input type="search" id="gapHomeSearch" placeholder="단지명으로 시세 자동 입력 (예: 잠실엘스)" aria-label="현재 집 단지명 검색" autocomplete="off">
+          <div class="gap-suggest hidden" id="gapHomeSuggest" role="listbox" aria-label="단지 검색 결과"></div>
+        </div>
+        <div class="gap-money">
+          <input type="text" id="gapHomePrice" inputmode="numeric" placeholder="예: 100,000" aria-label="현재 집 시세 (만원)" autocomplete="off">
+          <span class="gap-unit">만원</span>
+        </div>
+      </div>
+
+      <div class="gap-grid2">
+        <div class="gap-field">
+          <label class="gap-label" for="gapDebt">기존 주담대 잔액</label>
+          <div class="gap-money"><input type="text" id="gapDebt" inputmode="numeric" placeholder="0" aria-label="기존 주담대 잔액 (만원)" autocomplete="off"><span class="gap-unit">만원</span></div>
+        </div>
+        <div class="gap-field">
+          <label class="gap-label" for="gapCash">추가 가용 현금</label>
+          <div class="gap-money"><input type="text" id="gapCash" inputmode="numeric" placeholder="0" aria-label="추가 가용 현금 (만원)" autocomplete="off"><span class="gap-unit">만원</span></div>
+        </div>
+      </div>
+
+      <div class="gap-field">
+        <span class="gap-label" id="gapHousingLabel">주택 수</span>
+        <div class="gap-radios" id="gapHousing" role="radiogroup" aria-labelledby="gapHousingLabel">
+          <button type="button" class="gap-radio active" role="radio" aria-checked="true" data-gap-housing="single">1주택 갈아타기 <small>처분조건부</small></button>
+          <button type="button" class="gap-radio" role="radio" aria-checked="false" data-gap-housing="none">무주택</button>
+          <button type="button" class="gap-radio" role="radio" aria-checked="false" data-gap-housing="multi">다주택</button>
+        </div>
+        <div class="gap-warn hidden" id="gapHousingWarn">다주택: 취득세 8% 중과 · 수도권 LTV 0%로 계산합니다.</div>
+      </div>
+
+      <div class="gap-field">
+        <span class="gap-label" id="gapBuyLabel">매수 희망 지역·면적대</span>
+        <div class="gap-buyline">
+          <div class="city-seg" id="gapCitySeg" role="group" aria-label="매수 희망 시·도">
+            <button type="button" class="cs-btn active" data-gap-city="all" aria-pressed="true">전체</button>
+            <button type="button" class="cs-btn" data-gap-city="서울" aria-pressed="false">서울</button>
+            <button type="button" class="cs-btn" data-gap-city="경기" aria-pressed="false">경기</button>
+            <button type="button" class="cs-btn" data-gap-city="인천" aria-pressed="false">인천</button>
+          </div>
+          <div class="dd" id="gapRegionDd">
+            <button type="button" class="dd-btn" id="gapRegionDdBtn" aria-haspopup="true" aria-expanded="false" aria-controls="gapRegionDdPanel"><span class="dd-label" id="gapRegionDdLabel">지역: 전체</span><span class="dd-caret" aria-hidden="true">▾</span></button>
+            <div class="dd-panel hidden" id="gapRegionDdPanel" role="group" aria-label="매수 희망 지역 선택"></div>
+          </div>
+        </div>
+        <div class="gap-bands" id="gapBands" role="group" aria-label="매수 희망 면적밴드"></div>
+      </div>
+
+      <div class="gap-form-foot">
+        <button type="button" class="gap-adv-btn" id="gapAdvBtn" aria-expanded="false" aria-controls="gapAdv">고급 설정 <span class="gap-adv-caret" aria-hidden="true">▾</span></button>
+        <button type="button" class="btn gap-reset-btn" id="gapResetBtn" title="입력값을 지우고 기본값으로 되돌립니다">초기화</button>
+      </div>
+      <div class="gap-adv hidden" id="gapAdv">
+        <div class="gap-grid2">
+          <div class="gap-field">
+            <label class="gap-label" for="gapIncome">연소득 <small>DSR</small></label>
+            <div class="gap-money"><input type="text" id="gapIncome" inputmode="numeric" placeholder="DSR 미반영" aria-label="연소득 (만원)" autocomplete="off"><span class="gap-unit">만원</span></div>
+          </div>
+          <div class="gap-field">
+            <label class="gap-label" for="gapRate">대출금리</label>
+            <div class="gap-money"><input type="text" id="gapRate" inputmode="decimal" value="4" aria-label="대출금리 (%)" autocomplete="off"><span class="gap-unit">%</span></div>
+          </div>
+          <div class="gap-field">
+            <label class="gap-label" for="gapTerm">만기</label>
+            <div class="gap-money"><input type="text" id="gapTerm" inputmode="numeric" value="30" aria-label="만기 (년)" autocomplete="off"><span class="gap-unit">년</span></div>
+          </div>
+          <div class="gap-field">
+            <label class="gap-label" for="gapStress">스트레스 금리</label>
+            <div class="gap-money"><input type="text" id="gapStress" inputmode="decimal" value="3" aria-label="스트레스 금리 (%p)" autocomplete="off"><span class="gap-unit">%p</span></div>
+          </div>
+        </div>
+        <div class="gap-field">
+          <label class="gap-label" for="gapManual">대출 한도 직접 입력</label>
+          <div class="gap-money"><input type="text" id="gapManual" inputmode="numeric" placeholder="자동 계산" aria-label="대출 한도 직접 입력 (만원)" autocomplete="off"><span class="gap-unit">만원</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="gapResults" aria-live="polite"></div>
   </section>
 
   <!-- ================= 단지 상세 뷰 ================= -->
@@ -1631,7 +1799,8 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     $('#favOnlyCount').textContent = favN;
 
     // 보기 방식 토글(거래별 ↔ 단지별 묶어보기) 상태 표시 · 단지별에서만 '거래 많은순' 정렬 노출
-    Array.prototype.forEach.call(document.querySelectorAll('.vt-btn'), function (btn) {
+    // (오늘의 실거래 뷰의 보기 방식 버튼만 대상 — 상단 탭·갭 매칭 결과 탭의 .vt-btn은 건드리지 않는다)
+    Array.prototype.forEach.call(document.querySelectorAll('#viewToday [data-view-mode]'), function (btn) {
       var on = btn.getAttribute('data-view-mode') === state.viewMode;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1885,7 +2054,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function renderApt(id, areaParam) {
     var apt = APT_BY_ID[id];
     if (!apt) {
-      $('#viewApt').innerHTML = '<a class="back-link" href="' + esc(regionsHash(state.regions)) + '">← 오늘의 실거래로 돌아가기</a><div class="card"><h3>단지를 찾을 수 없습니다</h3><p class="h-sub">샘플 데이터에 없는 단지입니다. 주소가 올바른지 확인해 주세요.</p></div>';
+      $('#viewApt').innerHTML = aptBackHtml() + '<div class="card"><h3>단지를 찾을 수 없습니다</h3><p class="h-sub">샘플 데이터에 없는 단지입니다. 주소가 올바른지 확인해 주세요.</p></div>';
       return;
     }
     currentAptId = id;
@@ -1988,7 +2157,7 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
       '</div>';
 
     var html = '' +
-      '<a class="back-link" href="' + esc(regionsHash(state.regions)) + '">← 오늘의 실거래로</a>' +
+      aptBackHtml() +
       '<div class="card apt-head">' +
         '<div class="crumb">' + esc(ri.city) + ' ' + esc(ri.name) + (apt.district ? ' ' + esc(apt.district) : '') + ' · ' + esc(apt.dong) + '</div>' +
         '<div class="apt-title-row">' +
@@ -2040,9 +2209,783 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     });
   }
 
+
+  // =====================================================================
+  // 🔁 갈아타기 갭 매칭 (#gap) — 브라우저에서만 계산, 금액은 URL·공유·GA4로 보내지 않음
+  // =====================================================================
+  var GAP_KEY = 'today_apt_gap_v1';
+  // [gap-calc:start] 계산 규칙·순수 함수 (DOM 의존 없음 — 단위 검증 스크립트가 이 구간만 떼어 실행)
+  var GAP_BAND_META = [
+    { key: 'small', label: '소형', over85: false },
+    { key: '59', label: '59㎡', over85: false },
+    { key: '74', label: '74㎡', over85: false },
+    { key: '84', label: '84㎡', over85: false },
+    { key: '101', label: '101㎡', over85: true },
+    { key: '114', label: '114㎡', over85: true },
+    { key: '136', label: '136㎡+', over85: true }
+  ];
+  var GAP_BANDS = GAP_BAND_META.map(function (b) { return b.key; });
+  var GAP_BAND_LABEL = {}, GAP_BAND_OVER85 = {}, GAP_TOGEHE = {};
+  GAP_BAND_META.forEach(function (b) { GAP_BAND_LABEL[b.key] = b.label; GAP_BAND_OVER85[b.key] = b.over85; });
+
+  var GAP_RULES = {
+    basisText: '취득세 2026.7.1 · 중개보수 2026.8.28 · 대출 2025.10 기준',
+    tax: {
+      singleMax: [60000, 90000],        // 6억 이하 1% / 6~9억 누진 / 9억 초과 3%
+      singleLowRate: 0.01,
+      singleHighRate: 0.03,
+      linearFactor: 2 / 30000,          // 6~9억: (가액 × 2/3억 − 3)%  (가액 단위 만원)
+      linearBase: 3,
+      localEduRate: 0.10,               // 지방교육세 = 취득세액의 10%
+      ruralRate: 0.002,                 // 농어촌특별세 0.2% (85㎡ 초과)
+      multi: { acqRate: 0.08, localEduRate: 0.004, ruralRate: 0.006 }   // 다주택 8% 중과(+0.4%p·+0.6%p)
+    },
+    broker: {
+      // 매매 상한요율 (2026.8.28 개편, VAT 별도)
+      tiers: [
+        { lt: 5000, rate: 0.006, cap: 25 },
+        { lt: 20000, rate: 0.005, cap: 80 },
+        { lt: 90000, rate: 0.004, cap: null },
+        { lt: 120000, rate: 0.005, cap: null },
+        { lt: 150000, rate: 0.006, cap: null },
+        { lt: Infinity, rate: 0.007, cap: null }
+      ]
+    },
+    loan: {
+      ltv: 0.40,                        // 수도권 무주택·처분조건부 1주택 40%
+      ltvMulti: 0,                      // 다주택 수도권 LTV 0%
+      caps: [{ max: 150000, cap: 60000 }, { max: 250000, cap: 40000 }, { max: Infinity, cap: 20000 }],
+      dsrRate: 0.40,
+      rateDefault: 4.0,
+      termDefault: 30,
+      stressDefault: 3.0,
+      // 기존 주담대 연 원리금을 DSR에서 차감할지: 처분조건부 1주택은 매도 대금으로 상환하므로 미차감
+      dsrCountExisting: { single: false, none: true, multi: true }
+    },
+    // 토지거래허가구역(아파트·실거주 의무): 국토교통부공고 2025-1219(2025.10.20~2026.12.31) 기준 정적 목록 — 서울 25개 구 + 경기 12개 시군구
+    togeheCodes: ['11110', '11140', '11170', '11200', '11215', '11230', '11260', '11290', '11305', '11320', '11350', '11380', '11410', '11440', '11470', '11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '41111', '41115', '41117', '41131', '41133', '41135', '41173', '41210', '41290', '41430', '41450', '41465'],
+    bisectIter: 30,
+    nearRanges: [10000, 20000, 30000]
+  };
+  GAP_RULES.togeheCodes.forEach(function (c) { GAP_TOGEHE[c] = 1; });
+
+  function gapNum(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+
+  // 취득세 T(P) — price·반환 모두 만원. housing: 'single'|'none'|'multi', over85: 전용 85㎡ 초과 여부
+  function gapAcqTax(price, housing, over85) {
+    var R = GAP_RULES.tax;
+    if (price <= 0) return 0;
+    if (housing === 'multi') return price * (R.multi.acqRate + R.multi.localEduRate + R.multi.ruralRate);
+    var rate;
+    if (price <= R.singleMax[0]) rate = R.singleLowRate;
+    else if (price <= R.singleMax[1]) rate = (price * R.linearFactor - R.linearBase) / 100;
+    else rate = R.singleHighRate;
+    var tax = price * rate;
+    tax += price * rate * R.localEduRate;
+    if (over85) tax += price * R.ruralRate;
+    return tax;
+  }
+
+  // 매매 중개보수 상한 B(P) (VAT 별도)
+  function gapBrokerFee(price) {
+    if (price <= 0) return 0;
+    var tiers = GAP_RULES.broker.tiers;
+    for (var i = 0; i < tiers.length; i++) {
+      var t = tiers[i];
+      if (price < t.lt) {
+        var fee = price * t.rate;
+        if (t.cap != null && fee > t.cap) fee = t.cap;
+        return fee;
+      }
+    }
+    return price * tiers[tiers.length - 1].rate;
+  }
+
+  // 자기자본 E = 시세 − 기존 주담대 + 추가 현금 − 매도 중개보수
+  function gapEquity(st) {
+    var home = gapNum(st.home);
+    return home - gapNum(st.debt) + gapNum(st.cash) - gapBrokerFee(home);
+  }
+
+  function gapAnnuityMonthly(principal, annualRatePct, years) {
+    var n = Math.max(1, Math.round(years * 12));
+    var r = annualRatePct / 100 / 12;
+    if (r <= 0) return principal / n;
+    return principal * r / (1 - Math.pow(1 + r, -n));
+  }
+
+  // DSR 한도: (연소득×40% − 기존부채 연 원리금)을 (금리+스트레스)·만기 원리금균등으로 역산
+  function gapDsrLimit(st) {
+    var income = gapNum(st.income);
+    if (income <= 0) return Infinity;
+    var L = GAP_RULES.loan;
+    var rate = gapNum(st.rate) + gapNum(st.stress);
+    var annual = income * L.dsrRate;
+    if (L.dsrCountExisting[st.housing] && gapNum(st.debt) > 0) annual -= gapAnnuityMonthly(gapNum(st.debt), rate, gapNum(st.term)) * 12;
+    if (annual <= 0) return 0;
+    var n = Math.max(1, Math.round(gapNum(st.term) * 12));
+    var r = rate / 100 / 12;
+    if (r <= 0) return annual / 12 * n;
+    return (annual / 12) * (1 - Math.pow(1 + r, -n)) / r;
+  }
+
+  function gapLoanCap(price) {
+    var caps = GAP_RULES.loan.caps;
+    for (var i = 0; i < caps.length; i++) if (price <= caps[i].max) return caps[i].cap;
+    return caps[caps.length - 1].cap;
+  }
+
+  // 자동 대출 한도: min(LTV×P, 시가별 상한, DSR 한도[연소득 입력 시]). 다주택은 LTV 0%.
+  function gapAutoLoan(price, st) {
+    if (price <= 0) return 0;
+    if (st.housing === 'multi') return 0;
+    var lim = Math.min(GAP_RULES.loan.ltv * price, gapLoanCap(price));
+    if (gapNum(st.income) > 0) lim = Math.min(lim, gapDsrLimit(st));
+    return Math.max(0, lim);
+  }
+
+  // 대출 한도 직접 입력값이 있으면 자동 계산값을 대체
+  function gapLoanLimit(price, st) {
+    if (st.manual !== null && st.manual !== undefined && st.manual !== '') return Math.max(0, gapNum(st.manual));
+    return gapAutoLoan(price, st);
+  }
+
+  // P + T(P) + B(P) ≤ E + L(P) 를 만족하는 최대 매수가 P* (이분법 30회)
+  function gapMaxPrice(st, over85) {
+    var E = gapEquity(st);
+    function ok(P) { return P + gapAcqTax(P, st.housing, over85) + gapBrokerFee(P) <= E + gapLoanLimit(P, st); }
+    if (!ok(0)) return 0;
+    var lo = 0, hi = Math.max(E, 0) + 200000, guard = 0;
+    while (ok(hi) && guard < 40) { hi = hi * 2 + 100000; guard++; }
+    for (var i = 0; i < GAP_RULES.bisectIter; i++) {
+      var mid = (lo + hi) / 2;
+      if (ok(mid)) lo = mid; else hi = mid;
+    }
+    return Math.floor(lo);
+  }
+
+  // 85㎡ 이하(농특세 없음) / 85㎡ 초과(농특세 0.2%) 두 가지 최대 매수가
+  function gapMaxPriceBoth(st) {
+    var noRural = gapMaxPrice(st, false);
+    var withRural = gapMaxPrice(st, true);
+    var map = {};
+    for (var i = 0; i < GAP_BANDS.length; i++) { var b = GAP_BANDS[i]; map[b] = GAP_BAND_OVER85[b] ? withRural : noRural; }
+    return { map: map, low: noRural, high: withRural };
+  }
+
+  // 조금 더 모으면: 그 가격을 사기 위해 더 필요한 현금 (필요액 − 조달 가능액)
+  function gapShortfall(price, st, over85) {
+    var E = gapEquity(st);
+    var need = price + gapAcqTax(price, st.housing, over85) + gapBrokerFee(price) - (E + gapLoanLimit(price, st));
+    return need > 0 ? need : 0;
+  }
+  // [gap-calc:end]
+
+  var AFFILIATE_SLOTS = [
+    { id: 'gap-affiliate-loan', label: '주담대 금리 비교', status: 'disabled' },
+    { id: 'gap-affiliate-move', label: '포장이사 견적', status: 'disabled' },
+    { id: 'gap-affiliate-interior', label: '입주 인테리어', status: 'disabled' }
+  ];
+  // (제휴 오픈 시) 클릭 이벤트 자리: affiliate_click — 슬롯 id만 전송하고 금액은 보내지 않음
+
+  var GAP_DEFAULT = { home: 0, debt: 0, cash: 0, housing: 'single', city: 'all', regions: [], bands: ['84'], income: 0, rate: 4.0, term: 30, stress: 3.0, manual: null };
+  var gap = {
+    inited: false, loaded: false, loading: false, failed: false, ddOpen: false,
+    items: [], meta: null, byId: {}, byKey: {}, regionLevel: {}, regionCount: {},
+    st: gapClone(GAP_DEFAULT), tab: 'now', nearRange: 10000, limit: 50, timer: null
+  };
+  var aptOrigin = 'today';
+
+  function gapClone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function gapSave() {
+    try { localStorage.setItem(GAP_KEY, JSON.stringify(gap.st)); } catch (e) { /* 저장소 없으면 세션 값만 사용 */ }
+  }
+
+  function gapLoadSaved() {
+    try {
+      var raw = localStorage.getItem(GAP_KEY);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (!o || typeof o !== 'object') return;
+      var st = gapClone(GAP_DEFAULT);
+      ['home', 'debt', 'cash', 'income'].forEach(function (k) { var v = Number(o[k]); if (isFinite(v) && v >= 0) st[k] = Math.round(v); });
+      ['rate', 'stress'].forEach(function (k) { var v = Number(o[k]); if (isFinite(v) && v >= 0) st[k] = v; });
+      var term = Number(o.term);
+      if (isFinite(term) && term >= 1) st.term = Math.min(50, Math.round(term));
+      if (o.housing === 'single' || o.housing === 'none' || o.housing === 'multi') st.housing = o.housing;
+      if (o.manual === null || o.manual === undefined || o.manual === '') st.manual = null;
+      else { var m = Number(o.manual); if (isFinite(m) && m >= 0) st.manual = Math.round(m); }
+      if (Array.isArray(o.regions)) {
+        var codes = allRegionCodes();
+        st.regions = o.regions.map(String).filter(function (c) { return codes.indexOf(c) >= 0; });
+        st.regions = st.regions.filter(function (c, i, a) { return a.indexOf(c) === i; }).sort();
+      }
+      if (o.city === 'all' || cityList().indexOf(o.city) >= 0) st.city = o.city;
+      if (Array.isArray(o.bands)) {
+        var bb = o.bands.filter(function (b) { return GAP_BANDS.indexOf(b) >= 0; });
+        if (bb.length) st.bands = bb;
+      }
+      gap.st = st;
+    } catch (e) { /* 저장값 손상 → 기본값 유지 */ }
+  }
+
+  // ---------- 표시 형식 ----------
+  function gapMoneySigned(v) { return v < 0 ? '-' + priceWon(-v) : priceWon(v); }
+  function gapDecStr(v) { return String(Math.round(gapNum(v) * 100) / 100); }
+  function gapRateStr(v) { v = Math.round(gapNum(v) * 100) / 100; return String(v).indexOf('.') < 0 ? v.toFixed(1) : String(v); }
+  function gapShortLabel(v) {
+    v = Math.round(v);
+    if (v >= 10000) {
+      var e = Math.floor(v / 10000), r = Math.round((v % 10000) / 1000);
+      if (r === 10) { e += 1; r = 0; }
+      return r ? e + '.' + r + '억' : e + '억';
+    }
+    return num(v) + '만';
+  }
+
+  // ---------- 데이터 로드 ----------
+  function gapIndex() {
+    gap.byId = {}; gap.byKey = {}; gap.regionLevel = {}; gap.regionCount = {};
+    var byReg = {};
+    gap.items.forEach(function (it) {
+      if (!gap.byId[it.id]) gap.byId[it.id] = it;
+      gap.byKey[it.id + '|' + it.band] = it;
+      (byReg[it.region] = byReg[it.region] || []).push(it.median);
+      gap.regionCount[it.region] = (gap.regionCount[it.region] || 0) + 1;
+    });
+    Object.keys(byReg).forEach(function (code) {
+      var a = byReg[code].slice().sort(function (x, y) { return x - y; });
+      gap.regionLevel[code] = a[Math.floor(a.length / 2)];
+    });
+  }
+
+  function gapFetch() {
+    if (gap.loading) return;
+    gap.loading = true; gap.failed = false;
+    if (!$('#viewGap').hidden) gapRenderResults();
+    fetchJson(DATA_BASE + 'gap-summary.json').then(function (j) {
+      if (!j || !Array.isArray(j.items)) throw new Error('gap-summary 형식 오류');
+      gap.items = j.items;
+      gap.meta = j;
+      gap.loaded = true; gap.loading = false;
+      gapIndex();
+      if (!$('#viewGap').hidden) { gapRenderRegionPanel(); gapRenderResults(); }
+    }).catch(function () {
+      gap.loading = false; gap.failed = true; gap.loaded = false;
+      if (!$('#viewGap').hidden) gapRenderResults();
+    });
+  }
+
+  // ---------- 입력 UI ----------
+  function gapRenderBands() {
+    var host = $('#gapBands');
+    if (!host) return;
+    host.innerHTML = GAP_BANDS.map(function (b) {
+      var on = gap.st.bands.indexOf(b) >= 0;
+      return '<button type="button" class="chip gap-band-chip' + (on ? ' active' : '') + '" data-gap-band="' + b + '" aria-pressed="' + (on ? 'true' : 'false') + '"><span class="tick" aria-hidden="true">✓</span>' + esc(GAP_BAND_LABEL[b]) + '</button>';
+    }).join('');
+  }
+
+  function gapRenderRegionPanel() {
+    var panel = $('#gapRegionDdPanel');
+    if (!panel) return;
+    var st = gap.st;
+    var body = panel.querySelector('.dd-body');
+    var sc = body ? body.scrollTop : 0;
+    var regs = regionList().filter(function (r) { return st.city === 'all' || r.city === st.city; });
+    var allOn = st.regions.length === 0;
+    var regionRow = function (r) {
+      var on = st.regions.indexOf(r.code) >= 0;
+      var n = gap.loaded ? (gap.regionCount[r.code] || 0) : null;
+      return '<label class="dd-item' + (on ? ' on' : '') + '"><input type="checkbox" data-gap-region="' + esc(r.code) + '"' + (on ? ' checked' : '') + '><span class="dd-item-main">' + esc(r.name) + '</span>' + (n != null ? '<span class="dd-item-n">' + n + '</span>' : '') + '</label>';
+    };
+    var html = '<div class="dd-body">';
+    html += '<label class="dd-item dd-all' + (allOn ? ' on' : '') + '"><input type="checkbox" data-gap-region="all"' + (allOn ? ' checked' : '') + '><span class="dd-item-main">' + (st.city === 'all' ? '전체' : esc(st.city) + ' 전체') + '</span></label>';
+    if (st.city === 'all') {
+      cityList().forEach(function (c) {
+        html += '<div class="dd-group">' + esc(c) + '</div>';
+        html += regs.filter(function (r) { return r.city === c; }).map(regionRow).join('');
+      });
+    } else {
+      html += regs.map(regionRow).join('');
+    }
+    html += '</div><div class="dd-foot"><span class="dd-foot-note">체크하면 바로 적용됩니다</span><button type="button" class="dd-btn-sm dd-apply" data-gap-dd-close="1">닫기</button></div>';
+    panel.innerHTML = html;
+
+    var lbl = !st.regions.length
+      ? ('지역: ' + (st.city !== 'all' ? st.city + ' 전체' : '전체'))
+      : (st.regions.slice(0, 2).map(function (c) { return regionInfo(c).name; }).join('·') + (st.regions.length > 2 ? ' 외 ' + (st.regions.length - 2) + '개' : ''));
+    $('#gapRegionDdLabel').textContent = lbl;
+    var btn = $('#gapRegionDdBtn');
+    btn.classList.toggle('has-sel', st.regions.length > 0 || st.city !== 'all');
+    btn.setAttribute('aria-expanded', gap.ddOpen ? 'true' : 'false');
+    panel.classList.toggle('hidden', !gap.ddOpen);
+    if (gap.ddOpen) { var nb = panel.querySelector('.dd-body'); if (nb) nb.scrollTop = sc; }
+  }
+
+  function gapCloseDd() {
+    if (!gap.ddOpen) return;
+    gap.ddOpen = false;
+    gapRenderRegionPanel();
+  }
+
+  function gapSyncForm() {
+    var st = gap.st;
+    $('#gapHomePrice').value = st.home > 0 ? num(Math.round(st.home)) : '';
+    $('#gapDebt').value = st.debt > 0 ? num(Math.round(st.debt)) : '';
+    $('#gapCash').value = st.cash > 0 ? num(Math.round(st.cash)) : '';
+    $('#gapIncome').value = st.income > 0 ? num(Math.round(st.income)) : '';
+    $('#gapManual').value = (st.manual !== null && st.manual !== undefined) ? num(Math.round(st.manual)) : '';
+    $('#gapRate').value = gapRateStr(st.rate);
+    $('#gapTerm').value = gapDecStr(st.term);
+    $('#gapStress').value = gapRateStr(st.stress);
+    Array.prototype.forEach.call(document.querySelectorAll('#gapHousing [data-gap-housing]'), function (b) {
+      var on = b.getAttribute('data-gap-housing') === st.housing;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    $('#gapHousingWarn').classList.toggle('hidden', st.housing !== 'multi');
+    Array.prototype.forEach.call(document.querySelectorAll('#gapCitySeg [data-gap-city]'), function (b) {
+      var on = b.getAttribute('data-gap-city') === st.city;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    gapRenderBands();
+    gapRenderRegionPanel();
+  }
+
+  function gapEnsureInit() {
+    if (gap.inited) return;
+    gap.inited = true;
+    gapLoadSaved();
+    gapSyncForm();
+  }
+
+  function gapDebouncedRender() {
+    if (gap.timer) clearTimeout(gap.timer);
+    gap.timer = setTimeout(function () {
+      gap.timer = null;
+      gap.limit = 50;
+      gapRenderResults();
+    }, 180);
+  }
+
+  // 현재 집 단지명 검색 → 해당 단지·밴드 중위가 자동 입력
+  function gapSearchSuggest(q) {
+    var box = $('#gapHomeSuggest');
+    if (!box) return;
+    var query = String(q || '').replace(/\s+/g, '').toLowerCase();
+    if (!query || !gap.loaded) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    var hits = [];
+    for (var i = 0; i < gap.items.length; i++) {
+      var it = gap.items[i];
+      var ri = regionInfo(it.region);
+      var hay = (it.name + it.dong + ri.name + ri.short).replace(/\s+/g, '').toLowerCase();
+      if (hay.indexOf(query) >= 0) hits.push(it);
+    }
+    var prefix = function (it) { return it.name.replace(/\s+/g, '').toLowerCase().indexOf(query) === 0 ? 0 : 1; };
+    hits.sort(function (a, b) { return (prefix(a) - prefix(b)) || (b.n - a.n) || (a.name < b.name ? -1 : 1); });
+    hits = hits.slice(0, 8);
+    if (!hits.length) {
+      box.innerHTML = '<div class="gap-sug-empty">검색 결과가 없습니다</div>';
+      box.classList.remove('hidden');
+      return;
+    }
+    box.innerHTML = hits.map(function (it) {
+      var ri = regionInfo(it.region);
+      return '<button type="button" class="gap-sug" role="option" data-gap-sug="' + esc(it.id + '|' + it.band) + '">' +
+        '<span class="gap-sug-main">' + esc(it.name) + '<small>' + esc(ri.short) + ' ' + esc(it.dong) + ' · ' + esc(GAP_BAND_LABEL[it.band]) + '</small></span>' +
+        '<span class="gap-sug-n">' + it.n + '건</span>' +
+        '<span class="gap-sug-price num">' + priceShort(it.median) + '</span></button>';
+    }).join('');
+    box.classList.remove('hidden');
+  }
+
+  function gapHideSuggest() {
+    var box = $('#gapHomeSuggest');
+    if (box) box.classList.add('hidden');
+  }
+
+  // ---------- 결과 ----------
+  function gapScopeCodes(st) {
+    if (st.regions.length) { var m = {}; st.regions.forEach(function (c) { m[c] = 1; }); return m; }
+    if (st.city && st.city !== 'all') { var m2 = {}; cityCodes(st.city).forEach(function (c) { m2[c] = 1; }); return m2; }
+    return null;
+  }
+
+  function gapCardHtml(it, kind, shortAmt) {
+    var ri = regionInfo(it.region);
+    var label = GAP_BAND_LABEL[it.band] || it.band;
+    var badges = '';
+    if (kind === 'now') badges += '<span class="badge gap-badge-now">즉시 가능</span>';
+    else badges += '<span class="badge gap-badge-short">' + esc(gapShortLabel(shortAmt)) + ' 부족</span>';
+    if (GAP_TOGEHE[it.region]) badges += '<span class="badge gap-badge-togehe">토허제 주의</span>';
+    var href = '#apt/' + encodeURIComponent(it.id) + '?area=' + it.bucket;
+    return '<div class="deal gap-card" role="link" tabindex="0" data-gap-href="' + esc(href) + '" aria-label="' + esc(it.name + ' ' + it.dong + ' ' + label + ' 상세 보기') + '">' +
+      '<div class="deal-main">' +
+        '<div class="deal-top"><span class="deal-tags"><span class="tag-region">' + esc(ri.name) + ' · ' + esc(it.dong) + '</span><span class="gap-band-tag">' + esc(label) + '</span>' + badges + '</span>' + favBtnHtml(it.id) + '</div>' +
+        '<div class="deal-name">' + esc(it.name) + '</div>' +
+        '<div class="deal-stats"><span>거래 <b>' + it.n + '건</b></span><span>평균 <b>' + priceShort(it.avg) + '</b></span></div>' +
+      '</div>' +
+      '<div class="deal-price"><div class="p-main num">' + priceShort(it.median) + '</div><div class="p-sub">3개월 중위가</div></div>' +
+    '</div>';
+  }
+
+  function gapRenderResults() {
+    var host = $('#gapResults');
+    if (!host) return;
+    if (!gap.loaded) {
+      if (gap.failed) {
+        host.innerHTML = '<div class="empty gap-load-err"><b>요약 데이터를 불러오지 못했습니다</b>잠시 후 다시 시도해 주세요.<div class="empty-actions"><button type="button" class="btn" id="gapRetryBtn">다시 불러오기</button></div></div>';
+      } else {
+        host.innerHTML = '<div class="empty"><b>불러오는 중…</b></div>';
+      }
+      return;
+    }
+    var st = gap.st;
+    var ready = gapNum(st.home) > 0;
+    var E = ready ? gapEquity(st) : 0;
+    var both = ready ? gapMaxPriceBoth(st) : null;
+    var hasLowBand = st.bands.some(function (b) { return !GAP_BAND_OVER85[b]; });
+    var repP = both ? (hasLowBand ? both.low : both.high) : 0;
+    var repLoan = ready ? gapLoanLimit(repP, st) : 0;
+    var dsrOn = gapNum(st.income) > 0;
+
+    var metrics = '<div class="metric-grid gap-metrics">' +
+      '<div class="metric gap-metric"><div class="m-label">최대 매수가</div><div class="m-value num">' + (ready ? priceWon(repP) : '—') + '</div></div>' +
+      '<div class="metric gap-metric"><div class="m-label">순 자기자본</div><div class="m-value num">' + (ready ? gapMoneySigned(E) : '—') + '</div></div>' +
+      '<div class="metric gap-metric"><div class="m-label">예상 대출<span class="gap-dsr-tag' + (dsrOn ? ' on' : '') + '">' + (dsrOn ? 'DSR 반영' : 'DSR 미반영') + '</span></div><div class="m-value num">' + (ready ? gapMoneySigned(repLoan) : '—') + '</div></div>' +
+    '</div>';
+
+    var aff = '<div class="card gap-affiliates"><div class="gap-aff-title">이사 준비</div><div class="gap-aff-list">' +
+      AFFILIATE_SLOTS.map(function (s) {
+        return '<div class="gap-aff" id="' + esc(s.id) + '" aria-disabled="' + (s.status === 'disabled' ? 'true' : 'false') + '"><span class="gap-aff-name">' + esc(s.label) + '</span><span class="gap-aff-status">' + (s.status === 'disabled' ? '준비 중' : esc(s.status)) + '</span></div>';
+      }).join('') + '</div></div>';
+
+    var nowList = [], nearList = [];
+    if (ready) {
+      var scope = gapScopeCodes(st);
+      for (var i = 0; i < gap.items.length; i++) {
+        var it = gap.items[i];
+        if (scope && !scope[it.region]) continue;
+        if (st.bands.indexOf(it.band) < 0) continue;
+        var th = both.map[it.band];
+        if (it.median <= th) nowList.push(it);
+        else if (it.median <= th + gap.nearRange) nearList.push({ it: it, short: gapShortfall(it.median, st, GAP_BAND_OVER85[it.band]) });
+      }
+      nowList.sort(function (a, b) {
+        return (gap.regionLevel[b.region] - gap.regionLevel[a.region]) || (b.median - a.median) || (b.n - a.n) || (a.name < b.name ? -1 : 1);
+      });
+      nearList.sort(function (a, b) {
+        return (a.short - b.short) || (a.it.median - b.it.median) || (b.it.n - a.it.n);
+      });
+    }
+
+    var nearChips = GAP_RULES.nearRanges.map(function (r) {
+      var on = gap.nearRange === r;
+      return '<button type="button" class="chip' + (on ? ' active' : '') + '" data-gap-near="' + r + '" aria-pressed="' + (on ? 'true' : 'false') + '">+' + (r / 10000) + '억</button>';
+    }).join('');
+
+    var bar = '<div class="gap-result-bar"><div class="view-toggle gap-result-tabs" role="group" aria-label="매수 가능 범위">' +
+      '<button type="button" class="vt-btn' + (gap.tab === 'now' ? ' active' : '') + '" data-gap-tab="now" aria-pressed="' + (gap.tab === 'now' ? 'true' : 'false') + '">지금 가능 <span class="gap-cnt">' + nowList.length + '</span></button>' +
+      '<button type="button" class="vt-btn' + (gap.tab === 'near' ? ' active' : '') + '" data-gap-tab="near" aria-pressed="' + (gap.tab === 'near' ? 'true' : 'false') + '">조금 더 모으면 <span class="gap-cnt">' + nearList.length + '</span></button>' +
+    '</div></div>' +
+    (gap.tab === 'near' ? '<div class="filter-row gap-range" aria-label="추가로 모을 금액">' + nearChips + '</div>' : '');
+
+    var list = gap.tab === 'now' ? nowList : nearList;
+    var total = list.length;
+    var shown = Math.min(gap.limit, total);
+    var cards = '';
+    if (!ready) {
+      cards = '<div class="empty"><b>현재 집 시세를 입력하세요</b>단지명으로 검색하거나 만원 단위로 입력하면 결과가 나옵니다.</div>';
+    } else if (!total) {
+      cards = gap.tab === 'now'
+        ? '<div class="empty"><b>지금 바로 가능한 단지가 없습니다</b>' + (nearList.length ? '‘조금 더 모으면’ 탭에서 가까운 단지를 확인해 보세요.' : '지역·면적대를 넓히거나 조건을 조정해 보세요.') + '</div>'
+        : '<div class="empty"><b>+' + (gap.nearRange / 10000) + '억 안에 들어오는 단지가 없습니다</b>범위를 넓히거나 ‘지금 가능’ 탭을 확인해 보세요.</div>';
+    } else {
+      for (var k = 0; k < shown; k++) cards += gap.tab === 'now' ? gapCardHtml(list[k], 'now', 0) : gapCardHtml(list[k].it, 'near', list[k].short);
+    }
+
+    var head = ready
+      ? '<div class="list-head"><span>' + (gap.tab === 'now' ? '지금 가능' : '조금 더 모으면') + ' <b>' + total + '</b>곳</span><span>' + (gap.tab === 'near' ? '부족액 순' : '상급지순') + '</span></div>'
+      : '';
+    var more = (ready && total > shown) ? '<button type="button" class="list-more" data-gap-more="1">더 보기 (남은 ' + num(total - shown) + '곳)</button>' : '';
+    var winTxt = (gap.meta && gap.meta.windowLabel) ? ('실거래 ' + gap.meta.windowLabel + ' 중위가 · ') : '';
+    var note = '<div class="gap-note">참고용 추정치 · ' + esc(winTxt) + esc(GAP_RULES.basisText) + ' · 양도세·이사비 미포함 · 토허제 실거주 의무 별도 확인</div>';
+
+    host.innerHTML = metrics + aff + bar + head + '<div class="deal-list" id="gapList">' + cards + '</div>' + more + note;
+
+    var manualEl = $('#gapManual');
+    if (manualEl) manualEl.placeholder = ready ? ('자동 ' + priceShort(gapAutoLoan(repP, st))) : '자동 계산';
+  }
+
+  function paintGapFav(id) {
+    var btns = document.querySelectorAll('#gapResults [data-fav]');
+    for (var i = 0; i < btns.length; i++) if (btns[i].getAttribute('data-fav') === String(id)) paintFavBtn(btns[i]);
+  }
+
+  // ---------- 라우팅·탭 ----------
+  function setMainTab(active) {
+    var bar = document.getElementById('mainTabBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', active === 'apt');
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-main-tab]'), function (b) {
+      var on = b.getAttribute('data-main-tab') === active;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function aptBackHtml() {
+    if (aptOrigin === 'gap') return '<a class="back-link" href="#gap">← 갈아타기 갭 매칭으로</a>';
+    return '<a class="back-link" href="' + esc(regionsHash(state.regions)) + '">← 오늘의 실거래로</a>';
+  }
+
+  function openGapRoute() {
+    $('#viewToday').hidden = true;
+    $('#viewApt').hidden = true;
+    $('#viewGap').hidden = false;
+    currentAptId = null;
+    aptOrigin = 'gap';
+    $('#asOfLabel').innerHTML = '기준일 <b>' + esc(dashDate(META.asOfDate)) + '</b>';
+    setMainTab('gap');
+    gapEnsureInit();
+    if (!gap.loaded && !gap.failed) gapFetch();
+    else gapRenderResults();
+  }
+
+  // ---------- 이벤트 ----------
+  $('#mainTabBar').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-main-tab]') : null;
+    if (!b) return;
+    var t = b.getAttribute('data-main-tab');
+    if (t === 'gap') {
+      if (location.hash !== '#gap') location.hash = '#gap';
+      return;
+    }
+    if (parseHash().view === 'today') return;
+    location.hash = '#/';
+  });
+
+  function gapBindMoney(id, key) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      var digits = el.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+      var v = digits ? Math.min(Number(digits), 100000000) : 0;
+      el.value = digits ? num(v) : '';
+      gap.st[key] = v;
+      gapSave();
+      gapDebouncedRender();
+    });
+  }
+  gapBindMoney('gapHomePrice', 'home');
+  gapBindMoney('gapDebt', 'debt');
+  gapBindMoney('gapCash', 'cash');
+  gapBindMoney('gapIncome', 'income');
+
+  (function bindGapManual() {
+    var el = $('#gapManual');
+    el.addEventListener('input', function () {
+      var digits = el.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+      var v = digits ? Math.min(Number(digits), 100000000) : null;
+      el.value = v == null ? '' : num(v);
+      gap.st.manual = v;
+      gapSave();
+      gapDebouncedRender();
+    });
+  })();
+
+  function gapBindDecimal(id, key, fallback, max) {
+    var el = document.getElementById(id);
+    el.addEventListener('input', function () {
+      var v = el.value.replace(/[^\d.]/g, '');
+      var parts = v.split('.');
+      if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+      if (v.charAt(0) === '.') v = '0' + v;
+      el.value = v;
+      var n = Number(v);
+      gap.st[key] = (v === '' || !isFinite(n)) ? fallback : Math.max(0, Math.min(max, n));
+      gapSave();
+      gapDebouncedRender();
+    });
+    el.addEventListener('blur', function () { el.value = gapRateStr(gap.st[key]); });
+  }
+  gapBindDecimal('gapRate', 'rate', GAP_RULES.loan.rateDefault, 20);
+  gapBindDecimal('gapStress', 'stress', GAP_RULES.loan.stressDefault, 10);
+
+  (function bindGapTerm() {
+    var el = $('#gapTerm');
+    el.addEventListener('input', function () {
+      var digits = el.value.replace(/[^\d]/g, '');
+      el.value = digits;
+      var n = digits ? Math.max(1, Math.min(50, Number(digits))) : GAP_RULES.loan.termDefault;
+      gap.st.term = n;
+      gapSave();
+      gapDebouncedRender();
+    });
+    el.addEventListener('blur', function () { el.value = gapDecStr(gap.st.term); });
+  })();
+
+  $('#gapHousing').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-gap-housing]') : null;
+    if (!b) return;
+    var h = b.getAttribute('data-gap-housing');
+    if (gap.st.housing === h) return;
+    gap.st.housing = h;
+    gapSave();
+    gapSyncForm();
+    gap.limit = 50;
+    gapRenderResults();
+  });
+
+  $('#gapCitySeg').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-gap-city]') : null;
+    if (!b) return;
+    var c = b.getAttribute('data-gap-city');
+    if (gap.st.city === c && !gap.st.regions.length) return;
+    gap.st.city = c;
+    gap.st.regions = [];
+    gapSave();
+    gapSyncForm();
+    gap.limit = 50;
+    gapRenderResults();
+  });
+
+  $('#gapBands').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-gap-band]') : null;
+    if (!b) return;
+    var band = b.getAttribute('data-gap-band');
+    var i = gap.st.bands.indexOf(band);
+    if (i >= 0) {
+      if (gap.st.bands.length === 1) { toast('면적밴드는 하나 이상 선택해야 합니다.'); return; }
+      gap.st.bands.splice(i, 1);
+    } else {
+      gap.st.bands.push(band);
+      gap.st.bands.sort(function (x, y) { return GAP_BANDS.indexOf(x) - GAP_BANDS.indexOf(y); });
+    }
+    gapSave();
+    gapRenderBands();
+    gap.limit = 50;
+    gapRenderResults();
+  });
+
+  $('#gapRegionDdBtn').addEventListener('click', function () {
+    gap.ddOpen = !gap.ddOpen;
+    gapRenderRegionPanel();
+    if (gap.ddOpen) { var b = document.querySelector('#gapRegionDdPanel .dd-body'); if (b) b.scrollTop = 0; }
+  });
+
+  $('#gapRegionDdPanel').addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || t.type !== 'checkbox') return;
+    var code = t.getAttribute('data-gap-region');
+    if (code === 'all') gap.st.regions = [];
+    else if (t.checked) { if (gap.st.regions.indexOf(code) < 0) gap.st.regions.push(code); gap.st.regions.sort(); }
+    else gap.st.regions = gap.st.regions.filter(function (c) { return c !== code; });
+    gapSave();
+    gapRenderRegionPanel();
+    gap.limit = 50;
+    gapRenderResults();
+  });
+  $('#gapRegionDdPanel').addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('[data-gap-dd-close]')) gapCloseDd();
+  });
+
+  $('#gapAdvBtn').addEventListener('click', function () {
+    var adv = $('#gapAdv');
+    var open = adv.classList.contains('hidden');
+    adv.classList.toggle('hidden', !open);
+    this.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+
+  $('#gapResetBtn').addEventListener('click', function () {
+    gap.st = gapClone(GAP_DEFAULT);
+    try { localStorage.removeItem(GAP_KEY); } catch (e) { /* 저장소 없으면 생략 */ }
+    $('#gapHomeSearch').value = '';
+    gapHideSuggest();
+    gap.tab = 'now'; gap.nearRange = 10000; gap.limit = 50;
+    gapSyncForm();
+    gapRenderResults();
+    toast('입력값을 초기화했습니다.');
+  });
+
+  $('#gapHomeSearch').addEventListener('input', function () { gapSearchSuggest(this.value); });
+  $('#gapHomeSearch').addEventListener('focus', function () { if (this.value.trim()) gapSearchSuggest(this.value); });
+  $('#gapHomeSuggest').addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-gap-sug]') : null;
+    if (!b) return;
+    var key = b.getAttribute('data-gap-sug');
+    var it = gap.byKey[key];
+    if (!it) return;
+    gap.st.home = it.median;
+    gap.st.bands = [it.band];
+    gapSave();
+    $('#gapHomeSearch').value = it.name + ' ' + GAP_BAND_LABEL[it.band];
+    gapHideSuggest();
+    gapSyncForm();
+    gap.limit = 50;
+    gapRenderResults();
+    toast(it.name + ' ' + GAP_BAND_LABEL[it.band] + ' 3개월 중위가 ' + priceShort(it.median) + ' 자동 입력');
+  });
+
+  $('#gapResults').addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var tabBtn = t.closest('[data-gap-tab]');
+    if (tabBtn) {
+      var tab = tabBtn.getAttribute('data-gap-tab');
+      if (gap.tab !== tab) { gap.tab = tab; gap.limit = 50; gapRenderResults(); }
+      return;
+    }
+    var nearBtn = t.closest('[data-gap-near]');
+    if (nearBtn) {
+      gap.nearRange = Number(nearBtn.getAttribute('data-gap-near'));
+      gap.limit = 50;
+      gapRenderResults();
+      return;
+    }
+    if (t.closest('[data-gap-more]')) { gap.limit += 50; gapRenderResults(); return; }
+    if (t.closest('#gapRetryBtn')) { gap.failed = false; gap.loaded = false; gapFetch(); return; }
+    if (t.closest('[data-fav]')) return;
+    var card = t.closest('[data-gap-href]');
+    if (card) location.hash = card.getAttribute('data-gap-href');
+  });
+  $('#gapResults').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var card = e.target && e.target.closest ? e.target.closest('[data-gap-href]') : null;
+    if (!card || e.target !== card) return;
+    e.preventDefault();
+    location.hash = card.getAttribute('data-gap-href');
+  });
+
+  // 갭 매칭 드롭다운·단지 검색 바깥 클릭 / Esc 닫기
+  document.addEventListener('click', function (e) {
+    var path = e.composedPath ? e.composedPath() : [];
+    var inGapDd = false, inGapSearch = false;
+    for (var i = 0; i < path.length; i++) {
+      var el = path[i];
+      if (el && el.id === 'gapRegionDd') inGapDd = true;
+      if (el && (el.id === 'gapHomeSearch' || el.id === 'gapHomeSuggest')) inGapSearch = true;
+    }
+    if (!e.composedPath && e.target && e.target.closest) {
+      if (e.target.closest('#gapRegionDd')) inGapDd = true;
+      if (e.target.closest('#gapHomeSearch') || e.target.closest('#gapHomeSuggest')) inGapSearch = true;
+    }
+    if (!inGapSearch) gapHideSuggest();
+    if (gap.ddOpen && !inGapDd) gapCloseDd();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (gap.ddOpen) gapCloseDd();
+    gapHideSuggest();
+  });
+
   // ---------- router ----------
   function parseHash() {
     var h = location.hash || '';
+    if (h === '#gap' || h.indexOf('#gap?') === 0) return { view: 'gap' };
     if (h.indexOf('#apt/') === 0) {
       var rest = h.slice(5);
       var qi = rest.indexOf('?');
@@ -2081,15 +3024,18 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
 
   function openAptRoute(r) {
     $('#viewToday').hidden = true;
+    $('#viewGap').hidden = true;
     $('#viewApt').hidden = false;
+    setMainTab('apt');
     if (LEGACY_FULL) { renderApt(r.id, r.area); return; }
     // 단지 ID 접두 5자리(aptSeq의 시군구 코드) = 지역 코드
     var regCode = String(r.id || '').split('-')[0];
     var codes = allRegionCodes().indexOf(regCode) >= 0 ? [regCode] : [];
-    $('#viewApt').innerHTML = '<a class="back-link" href="' + esc(regionsHash(state.regions)) + '">← 오늘의 실거래로 돌아가기</a><div class="card"><h3>단지 정보를 불러오는 중…</h3><p class="h-sub">잠시만 기다려 주세요.</p></div>';
+    $('#viewApt').innerHTML = aptBackHtml() + '<div class="card"><h3>단지 정보를 불러오는 중…</h3><p class="h-sub">잠시만 기다려 주세요.</p></div>';
     ensureRegions(codes).then(function () {
       if (loadedRegionCount() !== preparedRegionCount) rebuildData();
-      if (codes.length && state.regions.indexOf(codes[0]) < 0) {
+      // 갭 매칭에서 들어온 경우 오늘의 실거래 지역 선택은 건드리지 않는다
+      if (aptOrigin !== 'gap' && codes.length && state.regions.indexOf(codes[0]) < 0) {
         state.regions = codes.slice();
         state.city = inferCity(codes);
         saveSelection();
@@ -2116,8 +3062,11 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     state.city = r.city || 'all';
     if (regChanged) state.buckets = [];
     $('#viewApt').hidden = true;
+    $('#viewGap').hidden = true;
     $('#viewToday').hidden = false;
     currentAptId = null;
+    aptOrigin = 'today';
+    setMainTab('today');
     saveSelection();
     activateSelection();
   }
@@ -2125,8 +3074,11 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
   function route() {
     if (!META) return;
     ui.openDd = null;
+    if (gap.ddOpen) gapCloseDd();
+    gapHideSuggest();
     var r = parseHash();
     if (r.view === 'apt') openAptRoute(r);
+    else if (r.view === 'gap') openGapRoute(r);
     else openTodayRoute(r);
     window.scrollTo(0, 0);
   }
@@ -2298,11 +3250,13 @@ table.deal-table{width:100%;border-collapse:collapse;font-size:13px;min-width:56
     e.preventDefault();
     e.stopPropagation();
     var id = btn.getAttribute('data-fav');
-    if (!APT_BY_ID[id]) return;
+    var nm = APT_BY_ID[id] ? APT_BY_ID[id].name : (gap.byId[id] ? gap.byId[id].name : null);
+    if (!nm) return;
     var added = toggleFavorite(id);
-    var nm = APT_BY_ID[id].name;
     if (currentAptId && !$('#viewApt').hidden) {
       paintFavBtn(btn);
+    } else if (!$('#viewGap').hidden) {
+      paintGapFav(id);
     } else {
       renderToday();
     }
